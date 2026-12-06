@@ -55,8 +55,27 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
         run: |
-          set -x
-          gh api "repos/${GITHUB_REPOSITORY}" --jq '.permissions' || true
-          gh release view "$TAG" >/dev/null 2>&1 || \
-            gh release create "$TAG" --title "Pomobar ${TAG#v}" --notes "Ad-hoc signed macOS builds (not notarized). See the README for first-launch steps." --verify-tag
-          gh release upload "$TAG" assets/*.dmg --clobber
+          set +e
+          {
+            echo "== auth =="
+            gh api user --jq .login 2>&1
+            echo "== existing release =="
+            gh release view "$TAG" 2>&1 | head -5
+            echo "== cleanup =="
+            gh release delete "$TAG" --yes 2>&1
+            echo "== create =="
+            gh release create "$TAG" --title "Pomobar ${TAG#v}" --notes "Ad-hoc signed macOS builds (not notarized). See the README for first-launch steps." --verify-tag 2>&1
+            echo "== upload =="
+            gh release upload "$TAG" assets/*.dmg --clobber 2>&1
+          } > /tmp/release.log 2>&1
+          status=$?
+          cat /tmp/release.log
+          if [ $status -ne 0 ]; then
+            {
+              echo "### Release failed (exit $status)"
+              echo '```'
+              tail -40 /tmp/release.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit $status
+          fi
