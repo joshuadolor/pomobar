@@ -24,7 +24,7 @@ export function phaseTitle(phase: Phase): string {
 
 /**
  * Small caption shown under the ring numerals, e.g.
- * "Focus · session 2 of 4", "Short break" or "Long break".
+ * "Session 2 of 4", "Short break" or "Long break".
  */
 export function headlineFor(
   phase: Phase,
@@ -35,7 +35,44 @@ export function headlineFor(
 
   const total = Math.max(1, Math.round(longBreakEvery));
   const index = Math.min(Math.max(0, Math.floor(focusInCycle)), total - 1);
-  return `Focus · session ${index + 1} of ${total}`;
+  return `Session ${index + 1} of ${total}`;
+}
+
+export type CycleSegmentState = "complete" | "current" | "upcoming";
+
+/**
+ * Segment states for the focus-cycle strip. Completed focus sessions are
+ * "complete", the session currently in progress is "current", everything else
+ * is "upcoming". A break is itself "current" right after the completed focus
+ * sessions. The visual strip is capped at 8 segments.
+ */
+export function cycleSegments(
+  phase: Phase,
+  mode: Mode,
+  focusInCycle: number,
+  longBreakEvery: number,
+): CycleSegmentState[] {
+  const count = Math.min(8, Math.max(1, Math.round(longBreakEvery)));
+  const completed = Math.min(count, Math.max(0, Math.floor(focusInCycle)));
+  const inFocus = phase === "focus";
+  const active = inFocus ? mode !== "idle" : completed < count;
+
+  return Array.from({ length: count }, (_, index) => {
+    if (index < completed) return "complete";
+    if (index === completed && active) return "current";
+    return "upcoming";
+  });
+}
+
+export type ThumbnailMode = "image" | "fallback" | "none";
+
+/** Whether the music card should render the thumbnail image or its fallback. */
+export function thumbnailMode(
+  link: YouTubeLink | null,
+  failed: boolean,
+): ThumbnailMode {
+  if (link === null) return "none";
+  return failed ? "fallback" : "image";
 }
 
 /** Label for the single primary action. */
@@ -54,7 +91,7 @@ export function sessionsLabel(count: number, minutes: number): string {
 
 export function streakLabel(days: number): string {
   const safeDays = Math.max(0, Math.round(days));
-  return `${safeDays}-day streak`;
+  return safeDays === 0 ? "no streak yet" : `${safeDays}-day streak`;
 }
 
 export type LinkValidation =

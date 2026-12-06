@@ -330,6 +330,12 @@ function emitter<T>() {
  * without Electron. Only imported behind import.meta.env.DEV.
  */
 export function createMockApi(): PomobarApi {
+  const params = new URLSearchParams(window.location.search);
+  const theme = params.get("theme");
+  if (theme === "dark" || theme === "light") {
+    document.documentElement.dataset.theme = theme;
+  }
+
   const shot = readShot();
   const { bootstrap, sessions } = buildBootstrap(shot);
 

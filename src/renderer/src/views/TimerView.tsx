@@ -15,19 +15,26 @@ import {
 import type { PlayerStatus, PomobarApi, Route } from "@shared/ipc";
 import type { PlayerErrorInfo } from "../lib/player";
 import {
+  cycleSegments,
   headlineFor,
   formatClock,
   phaseTitle,
   primaryLabel,
   sessionsLabel,
   streakLabel,
+  thumbnailMode,
   validateLinkInput,
 } from "../lib/view";
-import { GearIcon, ResetIcon, SkipIcon } from "../components/icons";
+import {
+  GearIcon,
+  MusicNoteIcon,
+  ResetIcon,
+  SkipIcon,
+} from "../components/icons";
 import { Ring } from "../components/Ring";
 import { Toggle } from "../components/controls";
 
-const RING_SIZE = 224;
+const RING_SIZE = 248;
 
 function useAlignedNow(active: boolean): number {
   const [now, setNow] = useState(() => Date.now());
@@ -145,6 +152,13 @@ export function TimerView({
   }, [api, onToggle, onSkip, resetArmed]);
 
   const paused = snapshot.mode === "paused";
+  const cycleTotal = Math.max(1, Math.round(settings.longBreakEvery));
+  const segments = cycleSegments(
+    snapshot.phase,
+    snapshot.mode,
+    snapshot.focusInCycle,
+    settings.longBreakEvery,
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -161,8 +175,8 @@ export function TimerView({
         <span className="wordmark">Pomobar</span>
       </header>
 
-      <main className="flex min-h-0 flex-1 flex-col px-5 pb-3">
-        <section className="flex flex-col items-center pt-1">
+      <main className="scroll-area flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pt-1 pb-4">
+        <section className="flex flex-col items-center">
           <Ring progress={ratio} size={RING_SIZE}>
             {paused ? (
               <span className="mb-1.5 text-[10px] font-medium tracking-[0.16em] text-muted uppercase">
@@ -185,7 +199,7 @@ export function TimerView({
             </span>
             <span
               aria-live="polite"
-              className="mt-2 text-[12px] text-muted"
+              className="mt-2 text-[11.5px] leading-[1.4] text-muted"
             >
               {headlineFor(
                 snapshot.phase,
@@ -196,49 +210,66 @@ export function TimerView({
           </Ring>
         </section>
 
-        <section
-          aria-label="Timer controls"
-          className="mt-4 grid grid-cols-[46px_46px_1fr] gap-2"
-        >
-          <button
-            type="button"
-            onClick={onSkip}
-            title="Skip phase (S)"
-            aria-label="Skip phase"
-            className="flex h-[46px] items-center justify-center rounded-[12px] border border-line bg-elevated text-muted transition-colors duration-200 hover:border-line-strong hover:text-ink"
+        <section aria-label="Timer controls">
+          <div className="grid grid-cols-[46px_46px_1fr] gap-2">
+            <button
+              type="button"
+              onClick={onSkip}
+              title="Skip phase (S)"
+              aria-label="Skip phase"
+              className="flex h-[46px] items-center justify-center rounded-[12px] border border-line bg-elevated text-muted transition-colors duration-200 hover:border-line-strong hover:text-ink"
+            >
+              <SkipIcon />
+            </button>
+            <button
+              type="button"
+              onClick={armReset}
+              title="Reset timer (R)"
+              aria-label={resetArmed ? "Confirm reset" : "Reset timer"}
+              className={`flex h-[46px] items-center justify-center rounded-[12px] border bg-elevated transition-colors duration-200 ${
+                resetArmed
+                  ? "border-danger text-danger"
+                  : "border-line text-muted hover:border-line-strong hover:text-ink"
+              }`}
+            >
+              <ResetIcon />
+            </button>
+            <button
+              type="button"
+              onClick={onToggle}
+              className="h-[46px] rounded-[12px] bg-accent text-[14px] font-semibold text-on-accent transition-colors duration-200 hover:bg-accent-strong"
+            >
+              {primaryLabel(snapshot.mode, snapshot.phase)}
+            </button>
+          </div>
+          <p
+            aria-live="polite"
+            className="mt-2 h-4 text-center text-[10.5px] leading-[1.4] text-muted"
           >
-            <SkipIcon />
-          </button>
-          <button
-            type="button"
-            onClick={armReset}
-            title="Reset timer (R)"
-            aria-label={resetArmed ? "Confirm reset" : "Reset timer"}
-            className={`flex h-[46px] items-center justify-center rounded-[12px] border bg-elevated transition-colors duration-200 ${
-              resetArmed
-                ? "border-danger text-danger"
-                : "border-line text-muted hover:border-line-strong hover:text-ink"
-            }`}
-          >
-            <ResetIcon />
-          </button>
-          <button
-            type="button"
-            onClick={onToggle}
-            className="h-[46px] rounded-[12px] bg-accent text-[14px] font-semibold text-on-accent transition-colors duration-200 hover:bg-accent-strong"
-          >
-            {primaryLabel(snapshot.mode, snapshot.phase)}
-          </button>
+            {resetArmed
+              ? "Click reset again to confirm"
+              : "Space start/pause · S skip · Esc hide"}
+          </p>
         </section>
 
-        <p
-          aria-live="polite"
-          className="mt-2 h-3 text-center text-[10px] text-faint"
+        <div
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={cycleTotal}
+          aria-valuenow={Math.max(0, Math.floor(snapshot.focusInCycle))}
+          aria-label="Focus sessions in this cycle"
+          className="flex gap-[6px]"
         >
-          {resetArmed
-            ? "Click reset again to confirm"
-            : "Space start/pause · S skip · Esc hide"}
-        </p>
+          {segments.map((state, index) => (
+            <span
+              key={index}
+              className={`h-[3px] flex-1 rounded-full ${
+                state === "upcoming" ? "bg-line" : "bg-accent"
+              }`}
+              style={state === "current" ? { opacity: 0.45 } : undefined}
+            />
+          ))}
+        </div>
 
         <MusicCard
           api={api}
@@ -248,7 +279,7 @@ export function TimerView({
           playerError={playerError}
         />
 
-        <div className="mt-auto flex items-center justify-between gap-3 pt-4 text-[12px] text-muted">
+        <div className="flex items-center justify-between gap-3 text-[12px] text-muted">
           <span className="truncate">
             Today {sessionsLabel(stats.todaySessions, stats.todayMinutes)} ·{" "}
             {streakLabel(stats.streakDays)}
@@ -261,32 +292,32 @@ export function TimerView({
             Statistics
           </button>
         </div>
-
-        <footer className="mt-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-[12px] text-muted">Mini timer</span>
-            <Toggle
-              checked={miniVisible}
-              label="Mini timer"
-              onChange={() => {
-                void api.window.toggleMini();
-              }}
-            />
-          </div>
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => onNavigate("settings")}
-              aria-label="Settings"
-              title="Settings"
-              className="flex h-7 w-7 items-center justify-center rounded-[8px] text-muted transition-colors duration-200 hover:bg-elevated hover:text-ink"
-            >
-              <GearIcon />
-            </button>
-            <span className="text-[10px] text-faint">v{version}</span>
-          </div>
-        </footer>
       </main>
+
+      <footer className="mt-auto flex shrink-0 items-center justify-between gap-2 px-5 pb-3">
+        <div className="flex items-center gap-2">
+          <span className="text-[12px] text-muted">Mini timer</span>
+          <Toggle
+            checked={miniVisible}
+            label="Mini timer"
+            onChange={() => {
+              void api.window.toggleMini();
+            }}
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigate("settings")}
+            aria-label="Settings"
+            title="Settings"
+            className="flex h-7 w-7 items-center justify-center rounded-[8px] text-muted transition-colors duration-200 hover:bg-elevated hover:text-ink"
+          >
+            <GearIcon />
+          </button>
+          <span className="text-[10px] text-faint">v{version}</span>
+        </div>
+      </footer>
     </div>
   );
 }
@@ -323,6 +354,7 @@ function MusicCard({
   }, [link?.videoId]);
 
   const showSaved = link !== null && !editing;
+  const thumb = thumbnailMode(link, thumbFailed);
 
   const statusText =
     playerError !== null
@@ -380,23 +412,22 @@ function MusicCard({
       {showSaved ? (
         <>
           <div className="mt-2.5 flex items-center gap-3">
-            <div className="relative flex h-9 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[7px] border border-line bg-input">
-              <span className="text-[9px] font-semibold tracking-[0.08em] text-faint">
-                YT
-              </span>
-              {thumbFailed ? null : (
+            <div className="relative flex h-10 w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-line bg-input">
+              <MusicNoteIcon size={16} className="text-faint" />
+              {thumb === "image" ? (
                 <img
                   src={`https://i.ytimg.com/vi/${link.videoId}/mqdefault.jpg`}
                   alt=""
-                  width={64}
-                  height={36}
-                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-200 ${
-                    thumbLoaded ? "opacity-100" : "opacity-0"
-                  }`}
+                  width={72}
+                  height={40}
+                  referrerPolicy="no-referrer"
+                  loading="lazy"
+                  className="absolute inset-0 h-full w-full object-cover transition-opacity duration-200"
+                  style={{ opacity: thumbLoaded ? 1 : 0 }}
                   onLoad={() => setThumbLoaded(true)}
                   onError={() => setThumbFailed(true)}
                 />
-              )}
+              ) : null}
             </div>
             <p className="min-w-0 flex-1 truncate text-[11px] text-muted">
               {describeLink(link)}

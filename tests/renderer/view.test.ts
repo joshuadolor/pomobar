@@ -3,11 +3,13 @@ import type { DayStat, StatsSummary } from "@domain/stats";
 import {
   INVALID_LINK_MESSAGE,
   clampSetting,
+  cycleSegments,
   formatClock,
   headlineFor,
   primaryLabel,
   sessionsLabel,
   streakLabel,
+  thumbnailMode,
   validateLinkInput,
   weekBars,
 } from "../../src/renderer/src/lib/view";
@@ -30,18 +32,66 @@ const summary = (minutes: number[], today = { sessions: 3, minutes: 75 }): Stats
 
 describe("headlineFor", () => {
   it("labels the focus session position in the cycle", () => {
-    expect(headlineFor("focus", 1, 4)).toBe("Focus · session 2 of 4");
-    expect(headlineFor("focus", 0, 4)).toBe("Focus · session 1 of 4");
+    expect(headlineFor("focus", 1, 4)).toBe("Session 2 of 4");
+    expect(headlineFor("focus", 0, 4)).toBe("Session 1 of 4");
   });
 
   it("clamps focusInCycle into the cycle range", () => {
-    expect(headlineFor("focus", 9, 4)).toBe("Focus · session 4 of 4");
-    expect(headlineFor("focus", -2, 4)).toBe("Focus · session 1 of 4");
+    expect(headlineFor("focus", 9, 4)).toBe("Session 4 of 4");
+    expect(headlineFor("focus", -2, 4)).toBe("Session 1 of 4");
   });
 
   it("labels breaks", () => {
     expect(headlineFor("shortBreak", 0, 4)).toBe("Short break");
     expect(headlineFor("longBreak", 3, 4)).toBe("Long break");
+  });
+});
+
+describe("cycleSegments", () => {
+  it("marks completed and current focus segments", () => {
+    expect(cycleSegments("focus", "running", 1, 4)).toEqual([
+      "complete",
+      "current",
+      "upcoming",
+      "upcoming",
+    ]);
+  });
+
+  it("shows no current segment while idle focus has not started", () => {
+    expect(cycleSegments("focus", "idle", 2, 4)).toEqual([
+      "complete",
+      "complete",
+      "upcoming",
+      "upcoming",
+    ]);
+  });
+
+  it("marks the break itself as the current segment", () => {
+    expect(cycleSegments("shortBreak", "running", 2, 4)).toEqual([
+      "complete",
+      "complete",
+      "current",
+      "upcoming",
+    ]);
+    expect(cycleSegments("longBreak", "idle", 4, 4)).toEqual([
+      "complete",
+      "complete",
+      "complete",
+      "complete",
+    ]);
+  });
+
+  it("caps the strip at eight segments", () => {
+    expect(cycleSegments("focus", "running", 9, 12)).toHaveLength(8);
+  });
+});
+
+describe("thumbnailMode", () => {
+  it("uses the image, falls back on error, and has no tile without a link", () => {
+    const link = { url: "https://youtu.be/jfKfPfyJRdk", videoId: "jfKfPfyJRdk", playlistId: null, startSeconds: 0 };
+    expect(thumbnailMode(link, false)).toBe("image");
+    expect(thumbnailMode(link, true)).toBe("fallback");
+    expect(thumbnailMode(null, true)).toBe("none");
   });
 });
 
@@ -68,7 +118,11 @@ describe("streakLabel", () => {
   it("formats a streak", () => {
     expect(streakLabel(4)).toBe("4-day streak");
     expect(streakLabel(1)).toBe("1-day streak");
-    expect(streakLabel(0)).toBe("0-day streak");
+  });
+
+  it("reads naturally when there is no streak yet", () => {
+    expect(streakLabel(0)).toBe("no streak yet");
+    expect(streakLabel(-3)).toBe("no streak yet");
   });
 });
 

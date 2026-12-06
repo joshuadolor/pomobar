@@ -113,6 +113,27 @@ export function PauseIcon({ size = 14, className }: IconProps) {
   );
 }
 
+export function MusicNoteIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.3}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M6 12V4.4l6-1.5v7.2" />
+      <circle cx="4.2" cy="12.2" r="1.8" />
+      <circle cx="10.2" cy="10.4" r="1.8" />
+    </svg>
+  );
+}
+
 export function CloseIcon({ size = 12, className }: IconProps) {
   return (
     <svg

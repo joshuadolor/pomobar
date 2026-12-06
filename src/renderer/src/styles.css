@@ -42,6 +42,50 @@
   }
 }
 
+/*
+ * Explicit theme override for deterministic screenshots. The media query
+ * stays the default; a data-theme attribute wins over it.
+ */
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #141416;
+  --bg-elevated: #1c1c1f;
+  --bg-input: #232327;
+  --border: #2e2e34;
+  --border-strong: #3a3a42;
+  --text: #f2f1ee;
+  --text-muted: #a3a3ad;
+  --text-faint: #85858f;
+  --accent: #ff6b5a;
+  --accent-strong: #f2463a;
+  --on-accent: #1c1b19;
+  --accent-soft: rgba(255, 107, 90, 0.12);
+  --success: #5fd39a;
+  --danger: #ff7b7b;
+  --ring-track: #2a2a30;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #faf8f5;
+  --bg-elevated: #ffffff;
+  --bg-input: #f3efe9;
+  --border: #e7e2db;
+  --border-strong: #d6cec3;
+  --text: #1c1b19;
+  --text-muted: #5c5853;
+  --text-faint: #6f6a63;
+  --accent: #ff6b5a;
+  --accent-strong: #e8432f;
+  --on-accent: #1c1b19;
+  --accent-soft: rgba(255, 107, 90, 0.14);
+  --success: #157a52;
+  --danger: #c0392b;
+  --ring-track: #e7e2db;
+}
+
 @theme {
   --font-sans:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui,
