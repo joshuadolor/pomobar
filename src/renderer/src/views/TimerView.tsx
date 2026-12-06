@@ -397,7 +397,7 @@ function MusicCard({
   }, [link?.videoId]);
 
   // Show describeLink() immediately, then swap in the real title when the
-  // oEmbed request resolves; the card never waits on the network.
+  // main-process metadata lookup resolves; the card never waits on it.
   useEffect(() => {
     setMeta(null);
     if (link === null) return;

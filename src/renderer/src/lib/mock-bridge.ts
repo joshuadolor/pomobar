@@ -495,6 +495,13 @@ export function createMockApi(): PomobarApi {
     sessions: (limit) => Promise.resolve(sessions.slice(0, limit ?? 8)),
     player: { report: () => undefined },
     dnd: { test: () => Promise.resolve(true) },
+    youtube: {
+      meta: () =>
+        Promise.resolve({
+          title: "lofi hip hop radio 📚 — beats to relax/study to",
+          channel: "Lofi Girl",
+        }),
+    },
     window: {
       hide: () => undefined,
       show: () => undefined,

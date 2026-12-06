@@ -8,12 +8,14 @@ import { IPC } from "@shared/ipc";
 import type { Bootstrap, PlayerStatus } from "@shared/ipc";
 import type { DndBridge } from "./dnd-bridge";
 import type { PlayerBridge } from "./player-bridge";
+import type { VideoMetaService } from "./youtube-meta";
 
 export interface IpcDeps {
   timer: TimerService;
   stats: StatsService;
   player: PlayerBridge;
   dnd: DndBridge;
+  videoMeta: VideoMetaService;
   isFirstRun: () => boolean;
   toggleShortcut: string;
   getMainWindow: () => BrowserWindow | null;
@@ -124,6 +126,12 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   ipcMain.on(IPC.playerStatus, (event, status: unknown) => {
     if (event.sender.isDestroyed()) return;
     if (isPlayerStatus(status)) deps.player.reportStatus(status);
+  });
+
+  ipcMain.handle(IPC.videoMeta, async (event, videoId: unknown) => {
+    if (event.sender.isDestroyed()) return null;
+    if (typeof videoId !== "string") return null;
+    return deps.videoMeta.lookup(videoId);
   });
 
   ipcMain.handle(IPC.dndTest, async (event) => {

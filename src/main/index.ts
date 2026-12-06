@@ -25,6 +25,7 @@ import { DndBridge } from "./dnd-bridge";
 import { registerIpcHandlers } from "./ipc";
 import { PlayerBridge } from "./player-bridge";
 import { TOGGLE_SHORTCUT, shortcutRegistration } from "./shortcuts";
+import { createVideoMetaService } from "./youtube-meta";
 import { createApplicationMenu, createTray } from "./tray";
 import type { TrayController } from "./tray";
 import {
@@ -312,6 +313,7 @@ async function bootstrap(): Promise<void> {
     stats,
     player,
     dnd,
+    videoMeta: createVideoMetaService(),
     isFirstRun: () => firstRun,
     toggleShortcut: TOGGLE_SHORTCUT,
     getMainWindow,

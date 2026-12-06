@@ -13,75 +13,54 @@ const link: YouTubeLink = {
   url: "https://www.youtube.com/watch?v=jfKfPfyJRdk",
 };
 
-const jsonResponse = (body: unknown, status = 200): Response =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
+const metaMock = vi.fn();
 
 describe("fetchVideoTitle", () => {
   beforeEach(() => {
     clearVideoMetaCache();
+    metaMock.mockReset();
+    metaMock.mockResolvedValue({ title: "lofi radio", channel: "Lofi Girl" });
+    vi.stubGlobal("window", {
+      pomobar: { youtube: { meta: metaMock } },
+    });
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("returns the title and channel from oEmbed", async () => {
-    const fetchMock = vi.fn(async (_input: string) =>
-      jsonResponse({ title: "lofi radio", author_name: "Lofi Girl" }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
+  it("delegates to the main-process bridge and returns its DTO", async () => {
     await expect(fetchVideoTitle(link)).resolves.toEqual({
       title: "lofi radio",
       channel: "Lofi Girl",
     });
-    const called = fetchMock.mock.calls[0]?.[0];
-    expect(String(called)).toContain("format=json");
-    expect(String(called)).toContain("youtube.com%2Fwatch%3Fv%3DjfKfPfyJRdk");
+    expect(metaMock).toHaveBeenCalledWith(link.videoId);
   });
 
   it("caches successful results for the session", async () => {
-    const fetchMock = vi.fn(async () =>
-      jsonResponse({ title: "lofi radio", author_name: "Lofi Girl" }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
+    await fetchVideoTitle(link);
+    await fetchVideoTitle(link);
 
-    await fetchVideoTitle(link);
-    await fetchVideoTitle(link);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(metaMock).toHaveBeenCalledTimes(1);
     expect(cachedVideoMeta(link.videoId)?.title).toBe("lofi radio");
   });
 
-  it("returns null on HTTP errors and never throws", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({}, 404)));
+  it("returns null when the bridge has no metadata", async () => {
+    metaMock.mockResolvedValue(null);
     await expect(fetchVideoTitle(link)).resolves.toBeNull();
     expect(cachedVideoMeta(link.videoId)).toBeNull();
   });
 
-  it("returns null on network failure", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        throw new Error("offline");
-      }),
-    );
-    await expect(fetchVideoTitle(link)).resolves.toBeNull();
-  });
-
-  it("returns null when the payload has no title", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ author_name: "x" })));
-    await expect(fetchVideoTitle(link)).resolves.toBeNull();
-  });
-
-  it("returns null immediately when the signal is already aborted", async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
+  it("returns null and does not call the bridge when already aborted", async () => {
     const controller = new AbortController();
     controller.abort();
+
     await expect(fetchVideoTitle(link, controller.signal)).resolves.toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(metaMock).not.toHaveBeenCalled();
+  });
+
+  it("returns null and never throws when the bridge rejects", async () => {
+    metaMock.mockRejectedValue(new Error("ipc down"));
+    await expect(fetchVideoTitle(link)).resolves.toBeNull();
   });
 });

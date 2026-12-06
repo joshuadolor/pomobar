@@ -7,6 +7,7 @@ import type {
   PlayerCommand,
   PomobarApi,
   Route,
+  VideoMeta,
 } from "@shared/ipc";
 
 const platform = process.platform;
@@ -49,6 +50,10 @@ const api: PomobarApi = {
     },
   },
   dnd: { test: () => invoke<boolean>(IPC.dndTest) },
+  youtube: {
+    meta: (videoId: string) =>
+      invoke<VideoMeta | null>(IPC.videoMeta, videoId),
+  },
   window: {
     hide: () => {
       ipcRenderer.send(IPC.windowHide);

@@ -1,20 +1,10 @@
 import type { YouTubeLink } from "@domain/index";
+import type { PomobarApi, VideoMeta } from "@shared/ipc";
 
-export interface VideoMeta {
-  title: string;
-  channel: string;
-}
+export type { VideoMeta };
 
-const OEMBED_TIMEOUT_MS = 4000;
+const BRIDGE_TIMEOUT_MS = 4500;
 const cache = new Map<string, VideoMeta>();
-
-interface MockGlobal {
-  pomobarMock?: boolean;
-}
-
-function isMock(): boolean {
-  return (globalThis as MockGlobal).pomobarMock === true;
-}
 
 /** Metadata already fetched this session, or null. */
 export function cachedVideoMeta(videoId: string): VideoMeta | null {
@@ -26,26 +16,37 @@ export function clearVideoMetaCache(): void {
   cache.clear();
 }
 
-interface OEmbedPayload {
-  title?: unknown;
-  author_name?: unknown;
+function isAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
 }
 
-function parsePayload(value: unknown): VideoMeta | null {
-  if (typeof value !== "object" || value === null) return null;
-  const payload = value as OEmbedPayload;
-  if (typeof payload.title !== "string" || payload.title.trim() === "") {
-    return null;
-  }
-  return {
-    title: payload.title.trim(),
-    channel:
-      typeof payload.author_name === "string" ? payload.author_name.trim() : "",
-  };
+function bridge(): PomobarApi | undefined {
+  return (window as unknown as { pomobar?: PomobarApi }).pomobar;
+}
+
+function withTimeout<T>(promise: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = globalThis.setTimeout(
+      () => reject(new Error("video metadata timed out")),
+      BRIDGE_TIMEOUT_MS,
+    );
+    promise.then(
+      (value) => {
+        globalThis.clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        globalThis.clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
 }
 
 /**
- * Fetches the real video title/channel through YouTube's oEmbed endpoint.
+ * Resolves the real video title/channel through the main process. The renderer
+ * never talks to YouTube directly: the main process performs the request and
+ * its oEmbed endpoint has no CORS headers, so doing it here would always fail.
  * Never throws and never blocks the card: callers render a fallback first and
  * swap it in when this resolves. Results are cached per session.
  */
@@ -55,37 +56,17 @@ export async function fetchVideoTitle(
 ): Promise<VideoMeta | null> {
   const cached = cache.get(link.videoId);
   if (cached !== undefined) return cached;
+  if (isAborted(signal)) return null;
 
-  // Screenshot/dev bridge: keep the card deterministic and offline.
-  if (isMock()) {
-    const meta: VideoMeta = {
-      title: "lofi hip hop radio 📚 — beats to relax/study to",
-      channel: "Lofi Girl",
-    };
-    cache.set(link.videoId, meta);
-    return meta;
-  }
-
-  const controller = new AbortController();
-  const abort = (): void => controller.abort();
-  if (signal?.aborted === true) return null;
-  signal?.addEventListener("abort", abort, { once: true });
-  const timeout = globalThis.setTimeout(() => controller.abort(), OEMBED_TIMEOUT_MS);
+  const api = bridge();
+  if (api === undefined) return null;
 
   try {
-    const endpoint =
-      "https://www.youtube.com/oembed?url=" +
-      encodeURIComponent(`https://www.youtube.com/watch?v=${link.videoId}`) +
-      "&format=json";
-    const response = await fetch(endpoint, { signal: controller.signal });
-    if (!response.ok) return null;
-    const meta = parsePayload(await response.json());
-    if (meta !== null) cache.set(link.videoId, meta);
+    const meta = await withTimeout(api.youtube.meta(link.videoId));
+    if (meta === null || isAborted(signal)) return null;
+    cache.set(link.videoId, meta);
     return meta;
   } catch {
     return null;
-  } finally {
-    globalThis.clearTimeout(timeout);
-    signal?.removeEventListener("abort", abort);
   }
 }

@@ -15,6 +15,11 @@ export type PlayerCommand = { type: "play" | "pause" | "stop" };
 export type PlayerStatus = "idle" | "loading" | "playing" | "paused" | "error";
 export type Route = "timer" | "stats" | "settings";
 
+export interface VideoMeta {
+  title: string;
+  channel: string;
+}
+
 export const IPC = {
   bootstrap: "pomobar:bootstrap",
   timerToggle: "pomobar:timer:toggle",
@@ -35,6 +40,7 @@ export const IPC = {
   miniClose: "pomobar:mini:close",
   openExternal: "pomobar:shell:open-external",
   quit: "pomobar:app:quit",
+  videoMeta: "pomobar:youtube:meta",
   evtTimerState: "pomobar:evt:timer-state",
   evtSettings: "pomobar:evt:settings",
   evtNavigate: "pomobar:evt:navigate",
@@ -57,6 +63,7 @@ export interface PomobarApi {
   sessions(limit?: number): Promise<CompletedSession[]>;
   player: { report(status: PlayerStatus): void };
   dnd: { test(): Promise<boolean> };
+  youtube: { meta(videoId: string): Promise<VideoMeta | null> };
   window: {
     hide(): void;
     show(): void;
