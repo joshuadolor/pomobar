@@ -92,6 +92,9 @@ export function createPlayer(
 ): YouTubePlayer | null {
   const YT = window.YT;
   if (YT?.Player === undefined) return null;
+  // The IFrame API replaces the container element in place. Without one it
+  // throws (and the mini window never renders it), so bail out cleanly.
+  if (document.getElementById(PLAYER_ELEMENT_ID) === null) return null;
 
   const playerVars: Record<string, string | number> = {
     controls: 0,

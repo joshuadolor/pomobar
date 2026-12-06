@@ -86,6 +86,18 @@ export function youtubeOrigin(location: LocationLike): string | null {
 
 export type PlayerMode = "api" | "direct" | "idle";
 
+export type AppStatus = "loading" | "ready" | "error";
+
+/**
+ * Whether this window should own a YouTube player at all. The mini window
+ * shares the bundle but has no player container and receives no player
+ * commands, so it must never initialize the IFrame API; only the main window
+ * may, and only once app state has loaded.
+ */
+export function shouldActivatePlayer(isMini: boolean, status: AppStatus): boolean {
+  return !isMini && status === "ready";
+}
+
 /** How long the IFrame API gets to fire onReady before the direct embed. */
 export const PLAYER_READY_TIMEOUT_MS = 5000;
 

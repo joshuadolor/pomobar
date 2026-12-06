@@ -4,6 +4,7 @@ import type { PlayerStatus } from "@shared/ipc";
 import { useAppState, isMiniView } from "./lib/app-state";
 import type { PlayerErrorInfo } from "./lib/player";
 import { useYouTubePlayer } from "./lib/use-youtube-player";
+import { buildEmbedSrc, shouldActivatePlayer } from "./lib/view";
 import { TimerView } from "./views/TimerView";
 import { StatsView } from "./views/StatsView";
 import { SettingsView } from "./views/SettingsView";
@@ -30,7 +31,7 @@ export function App() {
     videoId: link?.videoId ?? null,
     startSeconds: link?.startSeconds ?? 0,
     intent,
-    active: state.status === "ready",
+    active: shouldActivatePlayer(mini, state.status),
     onStatus: setPlayerStatus,
     onError: setPlayerError,
   });
@@ -66,7 +67,6 @@ export function App() {
           link={link}
           playerStatus={playerStatus}
           playerError={playerError}
-          playerMode={playerMode}
           onToggle={actions.toggle}
           onSkip={actions.skip}
           onReset={actions.reset}
@@ -87,6 +87,37 @@ export function App() {
           onBack={() => actions.setRoute("timer")}
         />
       )}
+      {/*
+        The player lives above the router on purpose: navigating to Statistics
+        or Settings unmounts the view, and an iframe mounted inside it would
+        stop focus music mid-session. Mounting both player paths here keeps
+        playback alive for the whole window, not just the timer route.
+      */}
+      {playerMode === "direct" && intent && link !== null ? (
+        <div
+          aria-hidden="true"
+          style={{
+            position: "fixed",
+            left: 0,
+            bottom: 0,
+            width: 1,
+            height: 1,
+            overflow: "hidden",
+            opacity: 0,
+            pointerEvents: "none",
+          }}
+        >
+          <iframe
+            key={link.videoId}
+            title="Focus music"
+            src={buildEmbedSrc(link, { autoplay: true, direct: true })}
+            allow="autoplay; encrypted-media"
+            referrerPolicy="no-referrer"
+            tabIndex={-1}
+            style={{ width: 1, height: 1, border: 0 }}
+          />
+        </div>
+      ) : null}
       {/* Hidden but never display:none: the IFrame API needs a live container. */}
       <div
         aria-hidden="true"

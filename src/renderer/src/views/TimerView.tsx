@@ -15,7 +15,6 @@ import {
 import type { PlayerStatus, PomobarApi, Route } from "@shared/ipc";
 import type { PlayerErrorInfo } from "../lib/player";
 import {
-  buildEmbedSrc,
   cycleSegments,
   headlineFor,
   formatClock,
@@ -27,7 +26,6 @@ import {
   thumbnailMode,
   validateLinkInput,
 } from "../lib/view";
-import type { PlayerMode } from "../lib/view";
 import { fetchVideoTitle, cachedVideoMeta } from "../lib/youtube-meta";
 import type { VideoMeta } from "../lib/youtube-meta";
 import {
@@ -76,7 +74,6 @@ interface TimerViewProps {
   link: YouTubeLink | null;
   playerStatus: PlayerStatus;
   playerError: PlayerErrorInfo | null;
-  playerMode: PlayerMode;
   onToggle: () => void;
   onSkip: () => void;
   onReset: () => void;
@@ -93,7 +90,6 @@ export function TimerView({
   link,
   playerStatus,
   playerError,
-  playerMode,
   onToggle,
   onSkip,
   onReset,
@@ -159,11 +155,6 @@ export function TimerView({
   }, [api, onToggle, onSkip, resetArmed]);
 
   const paused = snapshot.mode === "paused";
-  const directIntent =
-    playerMode === "direct" &&
-    link !== null &&
-    snapshot.phase === "focus" &&
-    snapshot.mode === "running";
   const cycleTotal = Math.max(1, Math.round(settings.longBreakEvery));
   const segments = cycleSegments(
     snapshot.phase,
@@ -330,36 +321,6 @@ export function TimerView({
           <span className="text-[10px] text-faint">v{version}</span>
         </div>
       </footer>
-
-      {/*
-        Direct-embed fallback. A plain iframe has no API, so unmounting it is
-        the pause behaviour; focus music loops, so restarting on resume is
-        acceptable and position does not need to be preserved.
-      */}
-      {directIntent && link !== null ? (
-        <div
-          aria-hidden="true"
-          style={{
-            position: "fixed",
-            left: 0,
-            bottom: 0,
-            width: 1,
-            height: 1,
-            overflow: "hidden",
-            opacity: 0,
-            pointerEvents: "none",
-          }}
-        >
-          <iframe
-            title="Focus music"
-            src={buildEmbedSrc(link, { autoplay: true, direct: true })}
-            allow="autoplay; encrypted-media"
-            referrerPolicy="no-referrer"
-            tabIndex={-1}
-            style={{ width: 1, height: 1, border: 0 }}
-          />
-        </div>
-      ) : null}
     </div>
   );
 }

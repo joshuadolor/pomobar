@@ -45,13 +45,31 @@ export function useYouTubePlayer(options: Options): PlayerModeState {
 
   const mock = typeof window !== "undefined" && window.pomobarMock === true;
 
+  // `active === false` is a hard gate: this window must not own a player.
+  // Drop any instance left over from a previous active window and stay idle.
+  useEffect(() => {
+    if (options.active) return;
+    const instance = playerRef.current;
+    playerRef.current = null;
+    readyRef.current = false;
+    currentVideoRef.current = null;
+    if (instance !== null) {
+      try {
+        instance.destroy();
+      } catch {
+        /* the iframe may already be gone */
+      }
+    }
+    setMode("idle");
+  }, [options.active]);
+
   // In the browser mock there is no real player; keep the status believable.
   useEffect(() => {
-    if (!mock) return;
+    if (!mock || !options.active) return;
     setMode("idle");
     latest.current.onError(null);
     latest.current.onStatus(options.intent ? "playing" : "paused");
-  }, [mock, options.intent, options.videoId]);
+  }, [mock, options.active, options.intent, options.videoId]);
 
   useEffect(() => {
     if (!options.active) return;
@@ -198,6 +216,7 @@ export function useYouTubePlayer(options: Options): PlayerModeState {
 
   // Direct mode has no status events from a plain iframe: intent is the truth.
   useEffect(() => {
+    if (!options.active) return;
     if (mode !== "direct") return;
     latest.current.onStatus(options.intent ? "playing" : "paused");
     window.pomobar?.player.report(options.intent ? "playing" : "paused");
@@ -267,5 +286,5 @@ export function useYouTubePlayer(options: Options): PlayerModeState {
     });
   }, [options.active]);
 
-  return { mode };
+  return { mode: options.active ? mode : "idle" };
 }
