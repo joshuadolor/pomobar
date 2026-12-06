@@ -7,6 +7,11 @@
   "author": "Joshua <dev.joshuadolor@gmail.com>",
   "license": "MIT",
   "private": true,
+  "homepage": "https://github.com/joshuadolor/pomobar",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joshuadolor/pomobar.git"
+  },
   "engines": { "node": ">=22.12.0" },
   "scripts": {
     "dev": "electron-vite dev",
@@ -16,7 +21,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "ui": "vite --config vite.renderer.config.ts",
-    "dist:mac": "npm run build && electron-builder --mac"
+    "dist:mac": "npm run build && electron-builder --mac",
+    "dist:mac:arm64": "npm run build && electron-builder --mac --arm64",
+    "dist:mac:x64": "npm run build && electron-builder --mac --x64"
   },
   "dependencies": {},
   "devDependencies": {
