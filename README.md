@@ -20,8 +20,9 @@ A macOS menu-bar Pomodoro timer with YouTube focus music. Pick a video, and Pomo
 
 The app is **unsigned**. There is no Apple Developer certificate behind this build, so macOS Gatekeeper will block the first launch and keep warning on later launches until you clear the quarantine flag. To allow it:
 
-- Right-click (or Control-click) **Pomobar** in Applications, choose **Open**, then confirm **Open** in the dialog; or
-- run `xattr -cr /Applications/Pomobar.app` once in Terminal.
+- On macOS 15 Sequoia or later: try to open it once, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**; or
+- On macOS 13–14: right-click (or Control-click) **Pomobar** in Applications, choose **Open**, then confirm **Open**; or
+- In any version, run `xattr -cr /Applications/Pomobar.app` once in Terminal to clear the quarantine flag.
 
 Signing and notarization need a paid Apple Developer account, which this project does not have. Expect Gatekeeper to warn on every fresh download until the app is signed.
 
