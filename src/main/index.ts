@@ -1,5 +1,6 @@
 import path from "node:path";
 import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { Menu, Notification, app, globalShortcut, powerMonitor, powerSaveBlocker } from "electron";
 import type { BrowserWindow } from "electron";
 import { DEFAULT_SETTINGS } from "@domain/index";
@@ -16,6 +17,10 @@ import { TimerService } from "@application/timer-service";
 import { APP_ID, APP_NAME } from "@shared/app";
 import { IPC } from "@shared/ipc";
 import type { Route } from "@shared/ipc";
+import {
+  registerAppProtocolHandler,
+  registerAppProtocolScheme,
+} from "./app-protocol";
 import { DndBridge } from "./dnd-bridge";
 import { registerIpcHandlers } from "./ipc";
 import { PlayerBridge } from "./player-bridge";
@@ -34,6 +39,11 @@ import {
   toggleMiniWindow,
 } from "./window";
 import { menuKeyFor } from "./menu-template";
+
+const moduleDir = path.dirname(fileURLToPath(import.meta.url));
+
+// Must run before the app is ready so the custom scheme gets its privileges.
+registerAppProtocolScheme();
 
 class NotificationBridge implements NotificationPort {
   constructor(
@@ -192,6 +202,10 @@ if (!gotLock) {
 }
 
 async function bootstrap(): Promise<void> {
+  if (app.isPackaged) {
+    registerAppProtocolHandler(path.join(moduleDir, "../renderer"));
+  }
+
   const userData = app.getPath("userData");
   const settingsPath = path.join(userData, "settings.json");
   const statePath = path.join(userData, "timer-state.json");

@@ -2,6 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { BrowserWindow, app, screen } from "electron";
 import type { BrowserWindowConstructorOptions, WebPreferences } from "electron";
+import { APP_ORIGIN } from "./app-protocol-paths";
 import { popoverBounds } from "./window-position";
 import type { Point, Rect } from "./window-position";
 
@@ -50,11 +51,32 @@ function loadRenderer(win: BrowserWindow, hash?: string): void {
   }
 
   const file = path.join(moduleDir, "../renderer/index.html");
-  if (hash === undefined) {
-    void win.loadFile(file);
-  } else {
-    void win.loadFile(file, { hash });
-  }
+  const fallback = (): void => {
+    if (hash === undefined) {
+      void win.loadFile(file);
+    } else {
+      void win.loadFile(file, { hash });
+    }
+  };
+
+  const onFailLoad = (
+    _event: Electron.Event,
+    errorCode: number,
+    errorDescription: string,
+    _validatedUrl: string,
+    isMainFrame: boolean,
+  ): void => {
+    if (!isMainFrame || errorCode === -3) return;
+    win.webContents.removeListener("did-fail-load", onFailLoad);
+    console.error(
+      `[pomobar] app:// load failed (${errorCode} ${errorDescription}); falling back to loadFile`,
+    );
+    fallback();
+  };
+  win.webContents.on("did-fail-load", onFailLoad);
+
+  const hashSuffix = hash === undefined ? "" : `#${hash}`;
+  void win.loadURL(`${APP_ORIGIN}/index.html${hashSuffix}`);
 }
 
 function macWindowChrome(): BrowserWindowConstructorOptions {
