@@ -26,6 +26,7 @@
     "src/preload/**/*.ts",
     "tests/**/*.ts",
     "electron.vite.config.ts",
+    "vite.renderer.config.ts",
     "vitest.config.ts"
   ]
 }

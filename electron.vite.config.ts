@@ -36,6 +36,7 @@ export default defineConfig({
       alias: {
         "@renderer": resolve("src/renderer/src"),
         "@shared": resolve("src/shared"),
+        "@domain": resolve("src/domain"),
       },
     },
     build: {

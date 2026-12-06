@@ -1,0 +1,170 @@
+import {
+  formatRemaining,
+  localDateKey,
+  parseYouTubeInput,
+} from "@domain/index";
+import type {
+  Mode,
+  Phase,
+  StatsSummary,
+  YouTubeLink,
+} from "@domain/index";
+
+export const INVALID_LINK_MESSAGE = "That doesn't look like a YouTube link.";
+
+const PHASE_LABELS: Record<Phase, string> = {
+  focus: "Focus",
+  shortBreak: "Short break",
+  longBreak: "Long break",
+};
+
+export function phaseTitle(phase: Phase): string {
+  return PHASE_LABELS[phase];
+}
+
+/**
+ * Small caption shown under the ring numerals, e.g.
+ * "Focus · session 2 of 4", "Short break" or "Long break".
+ */
+export function headlineFor(
+  phase: Phase,
+  focusInCycle: number,
+  longBreakEvery: number,
+): string {
+  if (phase !== "focus") return PHASE_LABELS[phase];
+
+  const total = Math.max(1, Math.round(longBreakEvery));
+  const index = Math.min(Math.max(0, Math.floor(focusInCycle)), total - 1);
+  return `Focus · session ${index + 1} of ${total}`;
+}
+
+/** Label for the single primary action. */
+export function primaryLabel(mode: Mode, phase: Phase): string {
+  if (mode === "running") return "Pause";
+  if (mode === "paused") return "Resume";
+  return phase === "focus" ? "Start focus" : "Start break";
+}
+
+export function sessionsLabel(count: number, minutes: number): string {
+  const safeCount = Math.max(0, Math.round(count));
+  const safeMinutes = Math.max(0, Math.round(minutes));
+  const sessionWord = safeCount === 1 ? "session" : "sessions";
+  return `${safeCount} ${sessionWord} · ${safeMinutes} min`;
+}
+
+export function streakLabel(days: number): string {
+  const safeDays = Math.max(0, Math.round(days));
+  return `${safeDays}-day streak`;
+}
+
+export type LinkValidation =
+  | { ok: true; link: YouTubeLink }
+  | { ok: false; message: string };
+
+export function validateLinkInput(input: string): LinkValidation {
+  const link = parseYouTubeInput(input);
+  if (link === null) {
+    return { ok: false, message: INVALID_LINK_MESSAGE };
+  }
+  return { ok: true, link };
+}
+
+export type NumericSettingField =
+  | "focusMinutes"
+  | "shortBreakMinutes"
+  | "longBreakMinutes"
+  | "longBreakEvery";
+
+export const SETTING_BOUNDS: Record<
+  NumericSettingField,
+  { min: number; max: number }
+> = {
+  focusMinutes: { min: 1, max: 180 },
+  shortBreakMinutes: { min: 1, max: 60 },
+  longBreakMinutes: { min: 1, max: 120 },
+  longBreakEvery: { min: 1, max: 12 },
+};
+
+/** Clamps a numeric setting into its domain bounds. NaN is rejected. */
+export function clampSetting(
+  field: NumericSettingField,
+  value: number,
+): number | null {
+  if (!Number.isFinite(value)) return null;
+  const bounds = SETTING_BOUNDS[field];
+  return Math.min(bounds.max, Math.max(bounds.min, Math.round(value)));
+}
+
+export interface WeekBar {
+  date: string;
+  label: string;
+  weekday: string;
+  minutes: number;
+  sessions: number;
+  /** 0..100, relative to the busiest day in the window. */
+  percent: number;
+}
+
+const weekdayShort = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+const weekdayLong = new Intl.DateTimeFormat(undefined, { weekday: "long" });
+
+/** Seven chart bars for the last seven days of a StatsSummary. */
+export function weekBars(summary: StatsSummary): WeekBar[] {
+  const days = summary.last7Days;
+  const maxMinutes = days.reduce(
+    (max, day) => Math.max(max, day.focusMinutes),
+    0,
+  );
+
+  return days.map((day) => {
+    const date = new Date(`${day.date}T12:00:00`);
+    const percent =
+      maxMinutes > 0
+        ? Math.min(100, Math.max(0, Math.round((day.focusMinutes / maxMinutes) * 100)))
+        : 0;
+    return {
+      date: day.date,
+      label: weekdayShort.format(date),
+      weekday: weekdayLong.format(date),
+      minutes: day.focusMinutes,
+      sessions: day.sessions,
+      percent,
+    };
+  });
+}
+
+/** Formats a remaining-duration as mm:ss / h:mm:ss through the domain helper. */
+export function formatClock(ms: number): string {
+  return formatRemaining(ms);
+}
+
+const timeFormat = new Intl.DateTimeFormat(undefined, {
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+const dateFormat = new Intl.DateTimeFormat(undefined, {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+});
+
+export function clockTime(epochMs: number): string {
+  return timeFormat.format(new Date(epochMs));
+}
+
+export function sessionRange(startedAt: number, endedAt: number): string {
+  return `${clockTime(startedAt)}–${clockTime(endedAt)}`;
+}
+
+export function shortDate(epochMs: number): string {
+  return dateFormat.format(new Date(epochMs));
+}
+
+export function dateKeyForOffset(offset: number, now: number): string {
+  const d = new Date(now);
+  return localDateKey(
+    new Date(d.getFullYear(), d.getMonth(), d.getDate() - offset).getTime(),
+  );
+}
