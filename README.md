@@ -14,8 +14,8 @@ A macOS menu-bar Pomodoro timer with YouTube focus music. Pick a video, and Pomo
 
 ## Install (macOS)
 
-1. Open the latest successful **Build macOS** run in the [Actions](https://github.com/joshuadolor/pomobar/actions/workflows/build-mac.yml) tab.
-2. Download `Pomobar-*-arm64.dmg` for Apple Silicon or `Pomobar-*-x64.dmg` for Intel, then open the disk image.
+1. Open the [latest release](https://github.com/joshuadolor/pomobar/releases/latest).
+2. Download `Pomobar-0.1.0-arm64.dmg` for Apple Silicon or `Pomobar-0.1.0-x64.dmg` for Intel, then open the disk image.
 3. Drag **Pomobar** into **Applications**.
 
 The app is **ad-hoc signed, not notarized**. There is no Apple Developer certificate behind this build, so macOS Gatekeeper will block the first launch and keep warning on later launches until you clear the quarantine flag. To allow it:
