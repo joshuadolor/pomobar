@@ -106,12 +106,14 @@ describe("buildTrayMenu structure", () => {
     );
   });
 
-  it("only adds the show accelerator on macOS", () => {
-    expect(item(buildTrayMenu(base, { miniVisible: false, isMac: true }), "show").accelerator).toBe(
-      "CommandOrControl+Shift+M",
-    );
+  it("does not put the global toggle shortcut on the tray menu", () => {
     expect(
-      item(buildTrayMenu(base, { miniVisible: false, isMac: false }), "show").accelerator,
+      item(buildTrayMenu(base, { miniVisible: false, isMac: true }), "show")
+        .accelerator,
+    ).toBeUndefined();
+    expect(
+      item(buildTrayMenu(base, { miniVisible: false, isMac: false }), "show")
+        .accelerator,
     ).toBeUndefined();
   });
 });

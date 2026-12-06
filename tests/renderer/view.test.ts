@@ -7,6 +7,7 @@ import {
   formatClock,
   headlineFor,
   primaryLabel,
+  formatAccelerator,
   sessionsLabel,
   streakLabel,
   thumbnailMode,
@@ -103,6 +104,14 @@ describe("primaryLabel", () => {
     expect(primaryLabel("idle", "shortBreak")).toBe("Start break");
     expect(primaryLabel("idle", "longBreak")).toBe("Start break");
     expect(primaryLabel("paused", "shortBreak")).toBe("Resume");
+  });
+});
+
+describe("formatAccelerator", () => {
+  it("shows the macOS glyphs on darwin and the portable form elsewhere", () => {
+    expect(formatAccelerator("darwin")).toBe("⌥⌘P");
+    expect(formatAccelerator("win32")).toBe("Alt+Ctrl+P");
+    expect(formatAccelerator("linux")).toBe("Alt+Ctrl+P");
   });
 });
 

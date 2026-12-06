@@ -40,7 +40,6 @@ export interface AppMenuSection {
   items: AppMenuItemSpec[];
 }
 
-const SHOW_ACCELERATOR = "CommandOrControl+Shift+M";
 const QUIT_ACCELERATOR = "CommandOrControl+Q";
 
 function verbFor(state: TimerSnapshot): "Pause" | "Start" | "Resume" {
@@ -92,7 +91,6 @@ export function buildTrayMenu(
       id: "show",
       label: "Open Pomobar",
       enabled: true,
-      ...(opts.isMac ? { accelerator: SHOW_ACCELERATOR } : {}),
     },
     {
       id: "stats",

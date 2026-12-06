@@ -561,6 +561,66 @@ describe("TimerService side-effect failures", () => {
   });
 });
 
+describe("TimerService DND tracking", () => {
+  it("enables DND exactly once for repeated starts and resumes", async () => {
+    const h = makeHarness();
+    await h.service.hydrate();
+
+    await h.service.start();
+    await h.service.start();
+    await h.service.start();
+
+    const enables = (): number =>
+      h.dndCalls.filter((call) => call === "enable").length;
+    expect(enables()).toBe(1);
+
+    await h.service.pause();
+    expect(h.dndCalls.filter((call) => call === "disable")).toHaveLength(1);
+
+    await h.service.start();
+    expect(enables()).toBe(2);
+  });
+
+  it("never disables DND on reset when it was never enabled", async () => {
+    const h = makeHarness();
+    await h.service.hydrate();
+
+    await h.service.reset();
+
+    expect(h.dndCalls).toEqual([]);
+  });
+
+  it("enables once and disables once across a full focus to break flow", async () => {
+    const h = makeHarness({ settings: { autoStartBreaks: true } });
+    await h.service.hydrate();
+    await h.service.start();
+    h.clock.nowMs = h.service.snapshot().endsAt ?? 0;
+
+    await h.service.tick();
+
+    expect(h.service.snapshot().phase).toBe("shortBreak");
+    expect(h.dndCalls.filter((call) => call === "enable")).toHaveLength(1);
+    expect(h.dndCalls.filter((call) => call === "disable")).toHaveLength(1);
+  });
+
+  it("shutdown leaves DND alone while idle and clears it during focus", async () => {
+    const idle = makeHarness();
+    await idle.service.hydrate();
+    idle.service.shutdown();
+    expect(idle.dndCalls).toEqual([]);
+    expect(idle.playerCalls).toContain("stop");
+
+    const running = makeHarness();
+    await running.service.hydrate();
+    await running.service.start();
+    running.playerCalls.length = 0;
+    running.service.shutdown();
+
+    expect(running.dndCalls.filter((call) => call === "disable")).toHaveLength(1);
+    expect(running.playerCalls).toContain("stop");
+  });
+});
+
 describe("TimerService defaults", () => {
   it("uses settings durations for the initial state", async () => {
     const h = makeHarness();

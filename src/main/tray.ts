@@ -95,19 +95,25 @@ export function createTray(actions: TrayActions): TrayController {
     );
   };
 
+  let menu: Menu | null = null;
+
   const rebuild = (): void => {
     const template = buildTrayMenu(actions.getState(), {
       miniVisible: actions.isMiniVisible(),
       isMac: process.platform === "darwin",
     });
-    tray.setContextMenu(Menu.buildFromTemplate(template.map(toMenuItem)));
+    menu = Menu.buildFromTemplate(template.map(toMenuItem));
+  };
+
+  const popUp = (): void => {
+    if (menu !== null) tray.popUpContextMenu(menu);
   };
 
   tray.on("click", () => {
     if (process.platform === "darwin") actions.onWindowToggle();
-    else tray.popUpContextMenu();
+    else popUp();
   });
-  tray.on("right-click", () => tray.popUpContextMenu());
+  tray.on("right-click", () => popUp());
 
   refresh();
   rebuild();

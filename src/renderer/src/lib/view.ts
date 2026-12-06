@@ -82,6 +82,11 @@ export function primaryLabel(mode: Mode, phase: Phase): string {
   return phase === "focus" ? "Start focus" : "Start break";
 }
 
+/** Human-readable form of the global show/hide shortcut for a platform. */
+export function formatAccelerator(platform: string): string {
+  return platform === "darwin" ? "⌥⌘P" : "Alt+Ctrl+P";
+}
+
 export function sessionsLabel(count: number, minutes: number): string {
   const safeCount = Math.max(0, Math.round(count));
   const safeMinutes = Math.max(0, Math.round(minutes));

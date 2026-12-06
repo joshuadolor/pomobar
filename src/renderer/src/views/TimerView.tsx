@@ -18,6 +18,7 @@ import {
   cycleSegments,
   headlineFor,
   formatClock,
+  formatAccelerator,
   phaseTitle,
   primaryLabel,
   sessionsLabel,
@@ -248,7 +249,7 @@ export function TimerView({
           >
             {resetArmed
               ? "Click reset again to confirm"
-              : "Space start/pause · S skip · Esc hide"}
+              : `Space start/pause · S skip · ${formatAccelerator(api.platform)} show · Esc hide`}
           </p>
         </section>
 

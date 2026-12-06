@@ -1,6 +1,6 @@
 import path from "node:path";
 import { existsSync } from "node:fs";
-import { Menu, Notification, app, globalShortcut } from "electron";
+import { Menu, Notification, app, globalShortcut, powerMonitor, powerSaveBlocker } from "electron";
 import type { BrowserWindow } from "electron";
 import { DEFAULT_SETTINGS } from "@domain/index";
 import type { Settings } from "@domain/index";
@@ -36,10 +36,23 @@ import {
 import { menuKeyFor } from "./menu-template";
 
 class NotificationBridge implements NotificationPort {
+  constructor(
+    private readonly settings: { get(): Pick<Settings, "soundEnabled"> },
+    private readonly onActivate: () => void,
+  ) {}
+
   notify(input: { title: string; body: string }): void {
     if (!Notification.isSupported()) return;
     try {
-      new Notification({ title: input.title, body: input.body }).show();
+      const notification = new Notification({
+        title: input.title,
+        body: input.body,
+        silent: !this.settings.get().soundEnabled,
+      });
+      notification.on("click", () => {
+        this.onActivate();
+      });
+      notification.show();
     } catch (error) {
       console.error(`[pomobar] notification failed: ${String(error)}`);
     }
@@ -51,6 +64,8 @@ let player: PlayerBridge | null = null;
 let dnd: DndBridge | null = null;
 let trayController: TrayController | null = null;
 let tickTimer: NodeJS.Timeout | null = null;
+let preventSuspensionId: number | null = null;
+let previousMode: string | null = null;
 let lastMenuKey = "";
 let firstRun = false;
 let miniWired = false;
@@ -75,6 +90,30 @@ function applyLoginItem(settings: Settings): void {
 
 function handleStateChange(state: ReturnType<TimerService["snapshot"]>): void {
   trayController?.refresh();
+
+  if (state.mode !== previousMode) {
+    previousMode = state.mode;
+    if (state.mode === "running" && preventSuspensionId === null) {
+      try {
+        preventSuspensionId = powerSaveBlocker.start(
+          "prevent-app-suspension",
+        );
+      } catch (error) {
+        console.error(
+          `[pomobar] power save blocker failed: ${String(error)}`,
+        );
+      }
+    } else if (state.mode !== "running" && preventSuspensionId !== null) {
+      try {
+        powerSaveBlocker.stop(preventSuspensionId);
+      } catch (error) {
+        console.error(
+          `[pomobar] power save blocker stop failed: ${String(error)}`,
+        );
+      }
+      preventSuspensionId = null;
+    }
+  }
 
   const key = menuKeyFor(state);
   if (key !== lastMenuKey) {
@@ -165,7 +204,17 @@ async function bootstrap(): Promise<void> {
   const stateStore = new FileTimerStateStore(statePath);
   const sessions = new FileSessionLog(sessionsPath);
   const stats = new StatsService(sessions);
-  const notifier = new NotificationBridge();
+  const notifier = new NotificationBridge(
+    { get: () => timer?.currentSettings() ?? DEFAULT_SETTINGS },
+    () => {
+      try {
+        app.focus({ steal: true });
+      } catch (error) {
+        console.error(`[pomobar] focus failed: ${String(error)}`);
+      }
+      showWindow(true);
+    },
+  );
 
   player = new PlayerBridge(() => {
     const main = getMainWindow();
@@ -189,6 +238,15 @@ async function bootstrap(): Promise<void> {
     player,
     dnd,
     onChange: (state) => handleStateChange(state),
+    onCompleted: (session) => {
+      if (session.phase !== "focus") return;
+      void stats
+        .summary(Date.now())
+        .then((summary) => broadcast(IPC.evtStats, summary))
+        .catch((error: unknown) => {
+          console.error(`[pomobar] stats broadcast failed: ${String(error)}`);
+        });
+    },
     log: (message) => console.error(`[pomobar] ${message}`),
   });
   timer = service;
@@ -268,21 +326,39 @@ async function bootstrap(): Promise<void> {
       });
   }, 250);
 
+  const onResume = (): void => {
+    void service
+      .tick()
+      .then(() => {
+        trayController?.refresh();
+      })
+      .catch((error: unknown) => {
+        console.error(`[pomobar] resume tick failed: ${String(error)}`);
+      });
+  };
+  powerMonitor.on("resume", onResume);
+
   cleanup = (): void => {
     if (tickTimer !== null) {
       clearInterval(tickTimer);
       tickTimer = null;
     }
+    powerMonitor.removeListener("resume", onResume);
+    if (preventSuspensionId !== null) {
+      try {
+        powerSaveBlocker.stop(preventSuspensionId);
+      } catch (error) {
+        console.error(
+          `[pomobar] power save blocker cleanup failed: ${String(error)}`,
+        );
+      }
+      preventSuspensionId = null;
+    }
     globalShortcut.unregisterAll();
     try {
-      dnd?.disable();
+      timer?.shutdown();
     } catch (error) {
-      console.error(`[pomobar] dnd cleanup failed: ${String(error)}`);
-    }
-    try {
-      player?.stop();
-    } catch (error) {
-      console.error(`[pomobar] player cleanup failed: ${String(error)}`);
+      console.error(`[pomobar] timer cleanup failed: ${String(error)}`);
     }
     trayController?.destroy();
     trayController = null;

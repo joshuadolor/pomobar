@@ -73,6 +73,7 @@ const api: PomobarApi = {
     navigate: (cb) => subscribe<Route>(IPC.evtNavigate, cb),
     playerCommand: (cb) => subscribe<PlayerCommand>(IPC.playerCommand, cb),
     miniVisibility: (cb) => subscribe<boolean>(IPC.evtMiniVisibility, cb),
+    stats: (cb) => subscribe<StatsSummary>(IPC.evtStats, cb),
   },
   platform,
   isMac,

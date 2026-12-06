@@ -137,6 +137,9 @@ export function useAppState(): {
           api.on.miniVisibility((miniVisible) => {
             setState((prev) => ({ ...prev, miniVisible }));
           }),
+          api.on.stats((stats) => {
+            setState((prev) => ({ ...prev, stats }));
+          }),
         );
       })
       .catch((error: unknown) => {

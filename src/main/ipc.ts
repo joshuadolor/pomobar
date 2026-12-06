@@ -131,6 +131,11 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     const shortcutName = deps.timer.currentSettings().dndShortcutName.trim();
     if (shortcutName === "") return false;
     await deps.dnd.enable();
+    // The Shortcut is a toggle: flip it back shortly so testing never leaves
+    // the user's Do Not Disturb switched on.
+    setTimeout(() => {
+      deps.dnd.disable();
+    }, 1500);
     return true;
   });
 

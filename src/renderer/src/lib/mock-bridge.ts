@@ -179,7 +179,7 @@ function buildBootstrap(shot: Shot): MockOptions {
           version: "0.1.0",
           platform: "darwin",
           isMac: true,
-          shortcuts: { toggle: "CommandOrControl+Shift+P" },
+          shortcuts: { toggle: "Alt+CommandOrControl+P" },
           firstRun: false,
         },
         sessions: [],
@@ -193,7 +193,7 @@ function buildBootstrap(shot: Shot): MockOptions {
           version: "0.1.0",
           platform: "darwin",
           isMac: true,
-          shortcuts: { toggle: "CommandOrControl+Shift+P" },
+          shortcuts: { toggle: "Alt+CommandOrControl+P" },
           firstRun: false,
         },
         sessions: [],
@@ -213,7 +213,7 @@ function buildBootstrap(shot: Shot): MockOptions {
           version: "0.1.0",
           platform: "darwin",
           isMac: true,
-          shortcuts: { toggle: "CommandOrControl+Shift+P" },
+          shortcuts: { toggle: "Alt+CommandOrControl+P" },
           firstRun: false,
         },
         sessions: recentSessions(),
@@ -230,7 +230,7 @@ function buildBootstrap(shot: Shot): MockOptions {
           version: "0.1.0",
           platform: "darwin",
           isMac: true,
-          shortcuts: { toggle: "CommandOrControl+Shift+P" },
+          shortcuts: { toggle: "Alt+CommandOrControl+P" },
           firstRun: false,
         },
         sessions: recentSessions(),
@@ -244,7 +244,7 @@ function buildBootstrap(shot: Shot): MockOptions {
           version: "0.1.0",
           platform: "darwin",
           isMac: true,
-          shortcuts: { toggle: "CommandOrControl+Shift+P" },
+          shortcuts: { toggle: "Alt+CommandOrControl+P" },
           firstRun: false,
         },
         sessions: recentSessions(),
@@ -266,7 +266,7 @@ function buildBootstrap(shot: Shot): MockOptions {
           version: "0.1.0",
           platform: "darwin",
           isMac: true,
-          shortcuts: { toggle: "CommandOrControl+Shift+P" },
+          shortcuts: { toggle: "Alt+CommandOrControl+P" },
           firstRun: false,
         },
         sessions: recentSessions(),
@@ -282,7 +282,7 @@ function buildBootstrap(shot: Shot): MockOptions {
           version: "0.1.0",
           platform: "darwin",
           isMac: true,
-          shortcuts: { toggle: "CommandOrControl+Shift+P" },
+          shortcuts: { toggle: "Alt+CommandOrControl+P" },
           firstRun: false,
         },
         sessions: recentSessions().slice(0, 3),
@@ -300,7 +300,7 @@ function buildBootstrap(shot: Shot): MockOptions {
           version: "0.1.0",
           platform: "darwin",
           isMac: true,
-          shortcuts: { toggle: "CommandOrControl+Shift+P" },
+          shortcuts: { toggle: "Alt+CommandOrControl+P" },
           firstRun: false,
         },
         sessions: recentSessions(),
@@ -352,6 +352,7 @@ export function createMockApi(): PomobarApi {
   const navigateEvents = emitter<Route>();
   const commandEvents = emitter<PlayerCommand>();
   const miniEvents = emitter<boolean>();
+  const statsEvents = emitter<StatsSummary>();
 
   const setSnapshot = (next: TimerSnapshot): void => {
     snapshotState = next;
@@ -410,6 +411,7 @@ export function createMockApi(): PomobarApi {
           startedAt: null,
         }),
       );
+      statsEvents.emit(bootstrap.stats);
     } else {
       setSnapshot(
         snapshot({
@@ -514,6 +516,7 @@ export function createMockApi(): PomobarApi {
       navigate: (cb) => navigateEvents.subscribe(cb),
       playerCommand: (cb) => commandEvents.subscribe(cb),
       miniVisibility: (cb) => miniEvents.subscribe(cb),
+      stats: (cb) => statsEvents.subscribe(cb),
     },
     platform: "darwin",
     isMac: true,

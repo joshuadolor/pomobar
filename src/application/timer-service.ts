@@ -50,6 +50,7 @@ export class TimerService {
   private state: TimerSnapshot;
   private settings: Settings = DEFAULT_SETTINGS;
   private durations: Durations = toDurations(DEFAULT_SETTINGS);
+  private dndActive = false;
 
   constructor(deps: TimerServiceDeps) {
     this.deps = deps;
@@ -270,7 +271,7 @@ export class TimerService {
     options: { reset?: boolean } = {},
   ): void {
     if (state.mode === "running" && state.phase === "focus") {
-      this.run(() => this.deps.dnd.enable(), "dnd.enable");
+      this.syncDnd(true);
       const link = this.link();
       if (link !== null) {
         this.run(() => this.deps.player.play(link), "player.play");
@@ -278,7 +279,7 @@ export class TimerService {
       return;
     }
 
-    this.run(() => this.deps.dnd.disable(), "dnd.disable");
+    this.syncDnd(false);
     if (options.reset === true) {
       this.run(() => this.deps.player.stop(), "player.stop");
     } else {
@@ -286,19 +287,41 @@ export class TimerService {
     }
   }
 
+  /**
+   * Runs the DND toggle only when its tracked state actually changes. The
+   * underlying Shortcut is a toggle, so calling it blindly would switch off a
+   * Do Not Disturb the user enabled themselves.
+   */
+  private syncDnd(active: boolean): void {
+    if (active === this.dndActive) return;
+    this.dndActive = active;
+    this.run(
+      () => (active ? this.deps.dnd.enable() : this.deps.dnd.disable()),
+      active ? "dnd.enable" : "dnd.disable",
+    );
+  }
+
   private resumePlaybackForCurrentPhase(): void {
     if (this.state.mode !== "running") return;
 
     if (this.state.phase === "focus") {
-      this.run(() => this.deps.dnd.enable(), "dnd.enable");
+      this.syncDnd(true);
       const link = this.link();
       if (link !== null) {
         this.run(() => this.deps.player.play(link), "player.play");
       }
     } else {
-      this.run(() => this.deps.dnd.disable(), "dnd.disable");
+      // A restored running break has no tracked DND state to undo: the app may
+      // have just started, and disabling here would toggle off the user's own
+      // Do Not Disturb. Only a running focus enables DND.
       this.run(() => this.deps.player.pause(), "player.pause");
     }
+  }
+
+  /** Stops playback and only clears a DND this service enabled itself. */
+  shutdown(): void {
+    this.run(() => this.deps.player.stop(), "player.stop");
+    this.syncDnd(false);
   }
 
   private run(effect: () => Promise<void> | void, label: string): void {

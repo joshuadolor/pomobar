@@ -1,4 +1,4 @@
-export const TOGGLE_SHORTCUT = "CommandOrControl+Shift+M";
+export const TOGGLE_SHORTCUT = "Alt+CommandOrControl+P";
 
 export interface ShortcutRegistration {
   accelerator: string;

@@ -39,6 +39,7 @@ export const IPC = {
   evtSettings: "pomobar:evt:settings",
   evtNavigate: "pomobar:evt:navigate",
   evtMiniVisibility: "pomobar:evt:mini-visibility",
+  evtStats: "pomobar:evt:stats",
 } as const;
 
 export interface PomobarApi {
@@ -70,6 +71,7 @@ export interface PomobarApi {
     navigate(cb: (route: Route) => void): () => void;
     playerCommand(cb: (cmd: PlayerCommand) => void): () => void;
     miniVisibility(cb: (visible: boolean) => void): () => void;
+    stats(cb: (s: StatsSummary) => void): () => void;
   };
   platform: string;
   isMac: boolean;

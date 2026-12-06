@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { BrowserWindow, app, screen } from "electron";
 import type { BrowserWindowConstructorOptions, WebPreferences } from "electron";
 import { popoverBounds } from "./window-position";
-import type { Rect } from "./window-position";
+import type { Point, Rect } from "./window-position";
 
 declare global {
   namespace Electron {
@@ -23,6 +23,7 @@ const MINI_MARGIN = 24;
 
 let mainWindow: BrowserWindow | null = null;
 let miniWindow: BrowserWindow | null = null;
+let miniPosition: Point | null = null;
 let trayBoundsProvider: (() => Rect | null) | null = null;
 
 /** Lets the tray module feed live tray bounds into window positioning. */
@@ -64,10 +65,7 @@ function macWindowChrome(): BrowserWindowConstructorOptions {
   return {
     titleBarStyle: "hiddenInset",
     trafficLightPosition: { x: 12, y: 14 },
-    vibrancy: "under-window",
-    visualEffectState: "active",
-    backgroundColor: "#00000000",
-    transparent: false,
+    backgroundColor: "#141416",
   };
 }
 
@@ -89,6 +87,8 @@ export function createMainWindow(): BrowserWindow {
   });
 
   mainWindow = win;
+  // An explicit opaque colour avoids a white flash while resizing.
+  win.setBackgroundColor("#141416");
 
   win.on("close", (event) => {
     if (app.isQuitting === true) return;
@@ -163,14 +163,25 @@ export function createMiniWindow(): BrowserWindow {
     webPreferences: webPreferences(),
   });
 
-  win.setAlwaysOnTop(true, "screen-saver");
+  if (process.platform === "darwin") {
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  }
+  // "floating" keeps the mini timer above normal windows without blocking the
+  // user from reaching everything else the way "screen-saver" does.
+  win.setAlwaysOnTop(true, "floating");
 
-  const workArea = screen.getPrimaryDisplay().workArea;
-  win.setPosition(
-    Math.round(workArea.x + workArea.width - MINI_WIDTH - MINI_MARGIN),
-    Math.round(workArea.y + workArea.height - MINI_HEIGHT - MINI_MARGIN),
-    false,
-  );
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const position =
+    miniPosition === null
+      ? defaultMiniPosition(display.workArea)
+      : clampMiniPosition(miniPosition, display.workArea);
+  miniPosition = position;
+  win.setPosition(position.x, position.y, false);
+
+  win.on("moved", () => {
+    const bounds = win.getBounds();
+    miniPosition = { x: bounds.x, y: bounds.y };
+  });
 
   win.on("close", (event) => {
     if (app.isQuitting === true) return;
@@ -187,6 +198,22 @@ export function createMiniWindow(): BrowserWindow {
   return win;
 }
 
+function defaultMiniPosition(workArea: Rect): Point {
+  return {
+    x: Math.round(workArea.x + workArea.width - MINI_WIDTH - MINI_MARGIN),
+    y: Math.round(workArea.y + workArea.height - MINI_HEIGHT - MINI_MARGIN),
+  };
+}
+
+function clampMiniPosition(position: Point, workArea: Rect): Point {
+  const maxX = workArea.x + workArea.width - MINI_WIDTH;
+  const maxY = workArea.y + workArea.height - MINI_HEIGHT;
+  return {
+    x: Math.round(Math.max(workArea.x, Math.min(maxX, position.x))),
+    y: Math.round(Math.max(workArea.y, Math.min(maxY, position.y))),
+  };
+}
+
 export function getMiniWindow(): BrowserWindow | null {
   return miniWindow;
 }
@@ -196,6 +223,16 @@ export function toggleMiniWindow(): boolean {
   if (win.isVisible()) {
     win.hide();
     return false;
+  }
+  if (miniPosition !== null) {
+    const bounds = win.getBounds();
+    const display = screen.getDisplayNearestPoint({
+      x: bounds.x + Math.round(bounds.width / 2),
+      y: bounds.y + Math.round(bounds.height / 2),
+    });
+    const clamped = clampMiniPosition(miniPosition, display.workArea);
+    miniPosition = clamped;
+    win.setPosition(clamped.x, clamped.y, false);
   }
   win.showInactive();
   return true;
