@@ -18,13 +18,13 @@ A macOS menu-bar Pomodoro timer with YouTube focus music. Pick a video, and Pomo
 2. Download `Pomobar-*-arm64.dmg` for Apple Silicon or `Pomobar-*-x64.dmg` for Intel, then open the disk image.
 3. Drag **Pomobar** into **Applications**.
 
-The app is **unsigned**. There is no Apple Developer certificate behind this build, so macOS Gatekeeper will block the first launch and keep warning on later launches until you clear the quarantine flag. To allow it:
+The app is **ad-hoc signed, not notarized**. There is no Apple Developer certificate behind this build, so macOS Gatekeeper will block the first launch and keep warning on later launches until you clear the quarantine flag. To allow it:
 
 - On macOS 15 Sequoia or later: try to open it once, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**; or
 - On macOS 13–14: right-click (or Control-click) **Pomobar** in Applications, choose **Open**, then confirm **Open**; or
 - In any version, run `xattr -cr /Applications/Pomobar.app` once in Terminal to clear the quarantine flag.
 
-Signing and notarization need a paid Apple Developer account, which this project does not have. Expect Gatekeeper to warn on every fresh download until the app is signed.
+Ad-hoc signing is what lets Apple Silicon run the app at all; notarization (the part that removes the Gatekeeper warnings) needs a paid Apple Developer account, which this project does not have. Expect Gatekeeper to warn on every fresh download until the app is notarized.
 
 Pomobar requires **macOS 13 Ventura or later**, the minimum for Electron 45.
 
