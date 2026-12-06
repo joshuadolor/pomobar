@@ -1,8 +1,5 @@
 name: Build macOS
 
-permissions:
-  contents: read
-
 on:
   workflow_dispatch:
   push:
@@ -58,6 +55,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
         run: |
+          set -x
+          gh api "repos/${GITHUB_REPOSITORY}" --jq '.permissions' || true
           gh release view "$TAG" >/dev/null 2>&1 || \
             gh release create "$TAG" --title "Pomobar ${TAG#v}" --notes "Ad-hoc signed macOS builds (not notarized). See the README for first-launch steps." --verify-tag
           gh release upload "$TAG" assets/*.dmg --clobber
