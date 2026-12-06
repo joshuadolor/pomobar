@@ -11,6 +11,7 @@ export default defineConfig({
       "@domain": resolve("src/domain"),
       "@application": resolve("src/application"),
       "@shared": resolve("src/shared"),
+      "@adapters": resolve("src/adapters"),
     },
   },
 });
