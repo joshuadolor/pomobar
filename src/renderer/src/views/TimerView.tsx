@@ -15,6 +15,7 @@ import {
 import type { PlayerStatus, PomobarApi, Route } from "@shared/ipc";
 import type { PlayerErrorInfo } from "../lib/player";
 import {
+  buildEmbedSrc,
   cycleSegments,
   headlineFor,
   formatClock,
@@ -26,6 +27,9 @@ import {
   thumbnailMode,
   validateLinkInput,
 } from "../lib/view";
+import type { PlayerMode } from "../lib/view";
+import { fetchVideoTitle, cachedVideoMeta } from "../lib/youtube-meta";
+import type { VideoMeta } from "../lib/youtube-meta";
 import {
   GearIcon,
   MusicNoteIcon,
@@ -72,6 +76,7 @@ interface TimerViewProps {
   link: YouTubeLink | null;
   playerStatus: PlayerStatus;
   playerError: PlayerErrorInfo | null;
+  playerMode: PlayerMode;
   onToggle: () => void;
   onSkip: () => void;
   onReset: () => void;
@@ -88,6 +93,7 @@ export function TimerView({
   link,
   playerStatus,
   playerError,
+  playerMode,
   onToggle,
   onSkip,
   onReset,
@@ -153,6 +159,11 @@ export function TimerView({
   }, [api, onToggle, onSkip, resetArmed]);
 
   const paused = snapshot.mode === "paused";
+  const directIntent =
+    playerMode === "direct" &&
+    link !== null &&
+    snapshot.phase === "focus" &&
+    snapshot.mode === "running";
   const cycleTotal = Math.max(1, Math.round(settings.longBreakEvery));
   const segments = cycleSegments(
     snapshot.phase,
@@ -249,7 +260,7 @@ export function TimerView({
           >
             {resetArmed
               ? "Click reset again to confirm"
-              : `Space start/pause · S skip · ${formatAccelerator(api.platform)} show · Esc hide`}
+              : `Space start/pause · S skip · Esc hide · ${formatAccelerator(api.platform)} panel`}
           </p>
         </section>
 
@@ -319,6 +330,36 @@ export function TimerView({
           <span className="text-[10px] text-faint">v{version}</span>
         </div>
       </footer>
+
+      {/*
+        Direct-embed fallback. A plain iframe has no API, so unmounting it is
+        the pause behaviour; focus music loops, so restarting on resume is
+        acceptable and position does not need to be preserved.
+      */}
+      {directIntent && link !== null ? (
+        <div
+          aria-hidden="true"
+          style={{
+            position: "fixed",
+            left: 0,
+            bottom: 0,
+            width: 1,
+            height: 1,
+            overflow: "hidden",
+            opacity: 0,
+            pointerEvents: "none",
+          }}
+        >
+          <iframe
+            title="Focus music"
+            src={buildEmbedSrc(link, { autoplay: true, direct: true })}
+            allow="autoplay; encrypted-media"
+            referrerPolicy="no-referrer"
+            tabIndex={-1}
+            style={{ width: 1, height: 1, border: 0 }}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -348,10 +389,29 @@ function MusicCard({
   );
   const [thumbFailed, setThumbFailed] = useState(false);
   const [thumbLoaded, setThumbLoaded] = useState(false);
+  const [meta, setMeta] = useState<VideoMeta | null>(null);
 
   useEffect(() => {
     setThumbFailed(false);
     setThumbLoaded(false);
+  }, [link?.videoId]);
+
+  // Show describeLink() immediately, then swap in the real title when the
+  // oEmbed request resolves; the card never waits on the network.
+  useEffect(() => {
+    setMeta(null);
+    if (link === null) return;
+    const cached = cachedVideoMeta(link.videoId);
+    if (cached !== null) {
+      setMeta(cached);
+      return;
+    }
+    const controller = new AbortController();
+    void fetchVideoTitle(link, controller.signal).then((result) => {
+      if (controller.signal.aborted || result === null) return;
+      setMeta(result);
+    });
+    return () => controller.abort();
   }, [link?.videoId]);
 
   const showSaved = link !== null && !editing;
@@ -430,9 +490,16 @@ function MusicCard({
                 />
               ) : null}
             </div>
-            <p className="min-w-0 flex-1 truncate text-[11px] text-muted">
-              {describeLink(link)}
-            </p>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13px] leading-[1.35] text-ink">
+                {meta?.title ?? describeLink(link)}
+              </p>
+              {meta !== null && meta.channel !== "" ? (
+                <p className="mt-0.5 truncate text-[11px] leading-[1.3] text-muted">
+                  {meta.channel}
+                </p>
+              ) : null}
+            </div>
           </div>
           <div className="mt-2 flex items-center gap-4">
             <button

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PlayerStatus } from "@shared/ipc";
 import {
   createPlayer,
@@ -6,6 +6,12 @@ import {
   playerErrorFor,
 } from "./player";
 import type { PlayerErrorInfo, YouTubePlayer } from "./player";
+import {
+  PLAYER_READY_TIMEOUT_MS,
+  shouldFallBack,
+  type PlayerMode,
+} from "./view";
+
 interface Options {
   videoId: string | null;
   startSeconds: number;
@@ -15,16 +21,24 @@ interface Options {
   onError: (error: PlayerErrorInfo | null) => void;
 }
 
+interface PlayerModeState {
+  mode: PlayerMode;
+}
+
 /**
  * Owns the single YT.Player instance and keeps it in sync with the timer:
  * focus + running -> play, anything else -> pause. The window is hidden
  * rather than closed, so playback must survive visibility changes.
+ *
+ * If the IFrame API never fires onReady within PLAYER_READY_TIMEOUT_MS (the
+ * usual symptom behind a file:// origin), `mode` becomes "direct" and the
+ * view renders a plain embed iframe instead.
  */
-export function useYouTubePlayer(options: Options): void {
+export function useYouTubePlayer(options: Options): PlayerModeState {
   const playerRef = useRef<YouTubePlayer | null>(null);
   const currentVideoRef = useRef<string | null>(null);
   const readyRef = useRef(false);
-  const failedRef = useRef(false);
+  const [mode, setMode] = useState<PlayerMode>("idle");
 
   const latest = useRef(options);
   latest.current = options;
@@ -34,6 +48,7 @@ export function useYouTubePlayer(options: Options): void {
   // In the browser mock there is no real player; keep the status believable.
   useEffect(() => {
     if (!mock) return;
+    setMode("idle");
     latest.current.onError(null);
     latest.current.onStatus(options.intent ? "playing" : "paused");
   }, [mock, options.intent, options.videoId]);
@@ -42,10 +57,17 @@ export function useYouTubePlayer(options: Options): void {
     if (!options.active) return;
     if (typeof window === "undefined") return;
     if (window.pomobarMock === true) return;
+    if (latest.current.videoId === null) {
+      setMode("idle");
+      return;
+    }
 
     let cancelled = false;
+    let fellBack = false;
+    let readyTimer: number | undefined;
     let player: YouTubePlayer | null = null;
-    failedRef.current = false;
+    readyRef.current = false;
+    setMode("api");
 
     const onStatus = (status: PlayerStatus): void => {
       latest.current.onStatus(status);
@@ -56,17 +78,49 @@ export function useYouTubePlayer(options: Options): void {
       window.pomobar?.player.report("error");
     };
 
+    /**
+     * Switches to the direct embed. The API object is destroyed so only one
+     * audio source can ever play. In direct mode unmounting the iframe is the
+     * pause behaviour: focus music loops, so restarting it on resume is fine.
+     */
+    const fallBackToDirect = (): void => {
+      if (cancelled || fellBack || readyRef.current) return;
+      if (!shouldFallBack("api", PLAYER_READY_TIMEOUT_MS, readyRef.current)) {
+        return;
+      }
+      fellBack = true;
+      const instance = playerRef.current;
+      playerRef.current = null;
+      player = null;
+      currentVideoRef.current = null;
+      if (instance !== null) {
+        try {
+          instance.pauseVideo();
+          instance.destroy();
+        } catch {
+          /* the iframe may already be gone */
+        }
+      }
+      setMode("direct");
+      onStatus(latest.current.intent ? "playing" : "paused");
+    };
+
+    readyTimer = window.setTimeout(fallBackToDirect, PLAYER_READY_TIMEOUT_MS);
+
     void loadYouTubeApi()
       .then(() => {
-        if (cancelled) return;
+        if (cancelled || fellBack) return;
         const videoId = latest.current.videoId;
         if (videoId === null) return;
 
         const created = createPlayer(videoId, latest.current.startSeconds, {
           onReady: (instance) => {
+            if (cancelled || fellBack) return;
+            if (readyTimer !== undefined) window.clearTimeout(readyTimer);
             player = instance;
             playerRef.current = instance;
             readyRef.current = true;
+            setMode("api");
             currentVideoRef.current = videoId;
             instance.setVolume(65);
             onStatus("paused");
@@ -76,6 +130,7 @@ export function useYouTubePlayer(options: Options): void {
             }
           },
           onStateChange: (data) => {
+            if (cancelled || fellBack) return;
             const YT = window.YT;
             if (YT === undefined) return;
             switch (data) {
@@ -100,13 +155,16 @@ export function useYouTubePlayer(options: Options): void {
             }
           },
           onError: (code) => {
+            if (cancelled || fellBack) return;
             onError(playerErrorFor(code));
           },
         });
 
         if (created === null) {
-          failedRef.current = true;
-          onError(playerErrorFor(5));
+          // No YT namespace: the direct embed is the only remaining option.
+          fellBack = false;
+          readyRef.current = false;
+          fallBackToDirect();
           return;
         }
 
@@ -114,15 +172,17 @@ export function useYouTubePlayer(options: Options): void {
         playerRef.current = created;
       })
       .catch(() => {
-        if (cancelled) return;
-        failedRef.current = true;
-        onError(playerErrorFor(5));
+        if (cancelled || fellBack) return;
+        // The API script itself failed; a plain embed may still play.
+        readyRef.current = false;
+        fallBackToDirect();
       });
 
     return () => {
       cancelled = true;
       readyRef.current = false;
       currentVideoRef.current = null;
+      if (readyTimer !== undefined) window.clearTimeout(readyTimer);
       const instance = playerRef.current;
       playerRef.current = null;
       player = null;
@@ -134,7 +194,14 @@ export function useYouTubePlayer(options: Options): void {
         }
       }
     };
-  }, [options.active, options.videoId !== null]);
+  }, [options.active, options.videoId]);
+
+  // Direct mode has no status events from a plain iframe: intent is the truth.
+  useEffect(() => {
+    if (mode !== "direct") return;
+    latest.current.onStatus(options.intent ? "playing" : "paused");
+    window.pomobar?.player.report(options.intent ? "playing" : "paused");
+  }, [mode, options.intent]);
 
   // Keep the video in sync when the saved link changes.
   useEffect(() => {
@@ -199,4 +266,6 @@ export function useYouTubePlayer(options: Options): void {
       }
     });
   }, [options.active]);
+
+  return { mode };
 }

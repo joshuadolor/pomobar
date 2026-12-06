@@ -1,3 +1,5 @@
+import { youtubeOrigin } from "./view";
+
 /* Minimal typings for the parts of the YouTube IFrame API we use. */
 export interface YouTubePlayer {
   playVideo(): void;
@@ -91,17 +93,23 @@ export function createPlayer(
   const YT = window.YT;
   if (YT?.Player === undefined) return null;
 
+  const playerVars: Record<string, string | number> = {
+    controls: 0,
+    disablekb: 1,
+    modestbranding: 1,
+    rel: 0,
+    playsinline: 1,
+    start: Math.max(0, Math.round(startSeconds)),
+  };
+
+  // file:// renders an origin of "null"; omit the key rather than break the
+  // API handshake.
+  const origin = youtubeOrigin(window.location);
+  if (origin !== null) playerVars.origin = origin;
+
   return new YT.Player(PLAYER_ELEMENT_ID, {
     videoId,
-    playerVars: {
-      controls: 0,
-      disablekb: 1,
-      modestbranding: 1,
-      rel: 0,
-      playsinline: 1,
-      origin: window.location.origin,
-      start: Math.max(0, Math.round(startSeconds)),
-    },
+    playerVars,
     events: {
       onReady: (event) => handlers.onReady(event.target),
       onStateChange: (event) => handlers.onStateChange(event.data),

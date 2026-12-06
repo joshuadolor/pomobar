@@ -267,22 +267,22 @@ export function SettingsView({
           </Row>
         </Card>
 
-        <Card title="macOS">
-          <Row label="Show countdown in menu bar">
-            <Toggle
-              checked={draft.showTrayTime}
-              label="Show countdown in menu bar"
-              onChange={(next) => update({ showTrayTime: next })}
-            />
-          </Row>
-          <Row label="Launch at login">
-            <Toggle
-              checked={draft.launchAtLogin}
-              label="Launch at login"
-              onChange={(next) => update({ launchAtLogin: next })}
-            />
-          </Row>
-          {isMac ? (
+        {isMac ? (
+          <Card title="macOS">
+            <Row label="Show countdown in menu bar">
+              <Toggle
+                checked={draft.showTrayTime}
+                label="Show countdown in menu bar"
+                onChange={(next) => update({ showTrayTime: next })}
+              />
+            </Row>
+            <Row label="Launch at login">
+              <Toggle
+                checked={draft.launchAtLogin}
+                label="Launch at login"
+                onChange={(next) => update({ launchAtLogin: next })}
+              />
+            </Row>
             <Row
               label="Do Not Disturb Shortcut"
               description="Name of a macOS Shortcut that toggles Do Not Disturb. Pomobar runs it when focus starts and ends."
@@ -316,8 +316,8 @@ export function SettingsView({
                     : ""}
               </p>
             </Row>
-          ) : null}
-        </Card>
+          </Card>
+        ) : null}
 
         <footer className="mt-5 flex items-center justify-between pb-2">
           <button

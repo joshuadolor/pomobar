@@ -26,7 +26,7 @@ export function App() {
     state.snapshot.mode === "running" &&
     link !== null;
 
-  useYouTubePlayer({
+  const { mode: playerMode } = useYouTubePlayer({
     videoId: link?.videoId ?? null,
     startSeconds: link?.startSeconds ?? 0,
     intent,
@@ -66,6 +66,7 @@ export function App() {
           link={link}
           playerStatus={playerStatus}
           playerError={playerError}
+          playerMode={playerMode}
           onToggle={actions.toggle}
           onSkip={actions.skip}
           onReset={actions.reset}
