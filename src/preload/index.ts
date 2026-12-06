@@ -1,0 +1,82 @@
+import { contextBridge, ipcRenderer } from "electron";
+import type { IpcRendererEvent } from "electron";
+import type { CompletedSession, Settings, StatsSummary, TimerSnapshot } from "@domain/index";
+import { IPC } from "@shared/ipc";
+import type {
+  Bootstrap,
+  PlayerCommand,
+  PomobarApi,
+  Route,
+} from "@shared/ipc";
+
+const platform = process.platform;
+const isMac = platform === "darwin";
+
+function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
+  return ipcRenderer.invoke(channel, ...args) as Promise<T>;
+}
+
+function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
+  const listener = (_event: IpcRendererEvent, payload: T): void => {
+    cb(payload);
+  };
+  ipcRenderer.on(channel, listener);
+  return () => {
+    ipcRenderer.removeListener(channel, listener);
+  };
+}
+
+const api: PomobarApi = {
+  bootstrap: () => invoke<Bootstrap>(IPC.bootstrap),
+  timer: {
+    toggle: () => invoke<TimerSnapshot>(IPC.timerToggle),
+    start: () => invoke<TimerSnapshot>(IPC.timerStart),
+    pause: () => invoke<TimerSnapshot>(IPC.timerPause),
+    skip: () => invoke<TimerSnapshot>(IPC.timerSkip),
+    reset: () => invoke<TimerSnapshot>(IPC.timerReset),
+    state: () => invoke<TimerSnapshot>(IPC.timerStateGet),
+  },
+  settings: {
+    update: (patch: Partial<Settings>) =>
+      invoke<Settings>(IPC.settingsUpdate, patch),
+  },
+  stats: () => invoke<StatsSummary>(IPC.statsGet),
+  sessions: (limit?: number) =>
+    invoke<CompletedSession[]>(IPC.sessionsList, limit),
+  player: {
+    report: (status) => {
+      ipcRenderer.send(IPC.playerStatus, status);
+    },
+  },
+  dnd: { test: () => invoke<boolean>(IPC.dndTest) },
+  window: {
+    hide: () => {
+      ipcRenderer.send(IPC.windowHide);
+    },
+    show: () => {
+      ipcRenderer.send(IPC.windowShow);
+    },
+    toggleMini: () => invoke<boolean>(IPC.miniToggle),
+    closeMini: () => {
+      ipcRenderer.send(IPC.miniClose);
+    },
+    openExternal: (url: string) => {
+      ipcRenderer.send(IPC.openExternal, url);
+    },
+    quit: () => {
+      ipcRenderer.send(IPC.quit);
+    },
+  },
+  on: {
+    timerState: (cb) => subscribe<TimerSnapshot>(IPC.evtTimerState, cb),
+    settings: (cb) => subscribe<Settings>(IPC.evtSettings, cb),
+    navigate: (cb) => subscribe<Route>(IPC.evtNavigate, cb),
+    playerCommand: (cb) => subscribe<PlayerCommand>(IPC.playerCommand, cb),
+    miniVisibility: (cb) => subscribe<boolean>(IPC.evtMiniVisibility, cb),
+  },
+  platform,
+  isMac,
+};
+
+contextBridge.exposeInMainWorld("pomobar", api);
+contextBridge.exposeInMainWorld("pomobarPlatform", platform);
