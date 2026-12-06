@@ -51,31 +51,16 @@ jobs:
           find artifacts -name '*.dmg' -exec cp {} assets/ \;
           ls -lh assets
       - name: Publish release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          set +e
-          {
-            echo "== auth =="
-            gh api user --jq .login 2>&1
-            echo "== existing release =="
-            gh release view "$TAG" 2>&1 | head -5
-            echo "== cleanup =="
-            gh release delete "$TAG" --yes 2>&1
-            echo "== create =="
-            gh release create "$TAG" --title "Pomobar ${TAG#v}" --notes "Ad-hoc signed macOS builds (not notarized). See the README for first-launch steps." --verify-tag 2>&1
-            echo "== upload =="
-            gh release upload "$TAG" assets/*.dmg --clobber 2>&1
-          } > /tmp/release.log 2>&1
-          status=$?
-          cat /tmp/release.log
-          if [ $status -ne 0 ]; then
-            {
-              echo "### Release failed (exit $status)"
-              echo '```'
-              tail -40 /tmp/release.log
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit $status
-          fi
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Pomobar ${{ github.ref_name }}
+          body: |
+            Ad-hoc signed macOS builds (not notarized).
+
+            First launch: System Settings → Privacy & Security → Open Anyway
+            (or `xattr -cr /Applications/Pomobar.app`).
+          files: assets/*.dmg
+          fail_on_unmatched_files: true
+          draft: false
+          prerelease: false
