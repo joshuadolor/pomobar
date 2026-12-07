@@ -24,6 +24,7 @@ export interface IpcDeps {
   getMiniWindow: () => BrowserWindow | null;
   hideWindow: () => void;
   showWindow: () => void;
+  setExpanded: (expanded: boolean) => void;
   toggleMini: () => Promise<boolean>;
   closeMini: () => void;
   quit: () => void;
@@ -152,6 +153,13 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     if (!fromMainWindow(event.sender)) return;
     if (typeof visible !== "boolean") return;
     deps.player.setVisible(visible);
+  });
+
+  ipcMain.on(IPC.windowSetExpanded, (event, value: unknown) => {
+    // The mini window never renders the panel and must keep its own size.
+    if (!fromMainWindow(event.sender)) return;
+    if (typeof value !== "boolean") return;
+    deps.setExpanded(value);
   });
 
   ipcMain.handle(IPC.videoMeta, async (event, videoId: unknown) => {

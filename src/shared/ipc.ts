@@ -43,6 +43,7 @@ export const IPC = {
   dndTest: "pomobar:dnd:test",
   windowHide: "pomobar:window:hide",
   windowShow: "pomobar:window:show",
+  windowSetExpanded: "pomobar:window:set-expanded",
   miniToggle: "pomobar:mini:toggle",
   miniClose: "pomobar:mini:close",
   openExternal: "pomobar:shell:open-external",
@@ -78,6 +79,7 @@ export interface PomobarApi {
   window: {
     hide(): void;
     show(): void;
+    setExpanded(expanded: boolean): void;
     toggleMini(): Promise<boolean>;
     closeMini(): void;
     openExternal(url: string): void;

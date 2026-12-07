@@ -17,6 +17,13 @@ export interface Point {
   y: number;
 }
 
+export interface ExpandedBoundsOptions {
+  current: Rect;
+  workArea: Rect;
+  desiredHeight: number;
+  margin?: number;
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
@@ -49,5 +56,40 @@ export function popoverBounds(opts: PopoverBoundsOptions): Point {
   return {
     x,
     y: clamp(y, workArea.y, maxY),
+  };
+}
+
+/**
+ * Grows or shrinks a popover vertically while keeping its horizontal position.
+ * The top edge is preserved when possible; near the bottom of the work area the
+ * window moves up just enough to fit. Height is always clamped inside the work
+ * area with at least `margin` breathing room, and never drops below one pixel.
+ */
+export function expandedBounds(opts: ExpandedBoundsOptions): Rect {
+  const margin = opts.margin ?? 12;
+  const { current, workArea, desiredHeight } = opts;
+
+  const top = Math.round(workArea.y + margin);
+  const bottomLimit = Math.round(workArea.y + workArea.height - margin);
+  const available = workArea.height - 2 * margin;
+  const height = Math.max(1, Math.round(Math.min(desiredHeight, available)));
+
+  let y = Math.round(current.y);
+
+  // A window already taller than the display cannot be positioned relative to
+  // its old top edge, so pin it to the top margin instead.
+  if (current.height > workArea.height) {
+    y = top;
+  } else if (y + height > bottomLimit) {
+    y = bottomLimit - height;
+  }
+
+  y = Math.max(y, top);
+
+  return {
+    x: Math.round(current.x),
+    y,
+    width: Math.round(current.width),
+    height,
   };
 }

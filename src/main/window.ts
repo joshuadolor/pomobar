@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { BrowserWindow, app, screen } from "electron";
 import type { BrowserWindowConstructorOptions, WebPreferences } from "electron";
 import { APP_ORIGIN } from "./app-protocol-paths";
-import { popoverBounds } from "./window-position";
+import { expandedBounds, popoverBounds } from "./window-position";
 import type { Point, Rect } from "./window-position";
 
 declare global {
@@ -17,13 +17,18 @@ declare global {
 const moduleDir = path.dirname(fileURLToPath(import.meta.url));
 
 const MAIN_WIDTH = 384;
-const MAIN_HEIGHT = 660;
+/** The compact popover height when the video panel is hidden. */
+export const COMPACT_HEIGHT = 660;
+/** The taller popover height that fits the 16:9 video panel. */
+export const EXPANDED_HEIGHT = 860;
+const MAIN_HEIGHT = COMPACT_HEIGHT;
 const MINI_WIDTH = 208;
 const MINI_HEIGHT = 84;
 const MINI_MARGIN = 24;
 
 let mainWindow: BrowserWindow | null = null;
 let miniWindow: BrowserWindow | null = null;
+let expanded = false;
 let miniPosition: Point | null = null;
 let trayBoundsProvider: (() => Rect | null) | null = null;
 
@@ -132,6 +137,29 @@ export function getMainWindow(): BrowserWindow | null {
 
 export function hideWindow(): void {
   if (mainWindow !== null && !mainWindow.isDestroyed()) mainWindow.hide();
+}
+
+/**
+ * Grows the main popover while the video panel is open and shrinks it back
+ * afterwards. The mini window is never resized.
+ */
+export function setExpanded(value: boolean): void {
+  expanded = value;
+  const win = mainWindow;
+  if (win === null || win.isDestroyed()) return;
+
+  const current = win.getBounds();
+  const display = screen.getDisplayMatching(current);
+  const next = expandedBounds({
+    current,
+    workArea: display.workArea,
+    desiredHeight: value ? EXPANDED_HEIGHT : COMPACT_HEIGHT,
+  });
+  win.setBounds(next, false);
+}
+
+export function getExpanded(): boolean {
+  return expanded;
 }
 
 function positionMainWindow(win: BrowserWindow): void {

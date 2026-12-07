@@ -199,7 +199,7 @@ export function TimerView({
         <span className="wordmark">Pomobar</span>
       </header>
 
-      <main className="scroll-area flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pt-1 pb-4">
+      <main className="scroll-area flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pt-1 pb-1">
         <section className="flex flex-col items-center">
           <Ring progress={ratio} size={RING_SIZE}>
             {paused ? (

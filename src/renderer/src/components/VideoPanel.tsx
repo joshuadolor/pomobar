@@ -17,10 +17,12 @@ export function VideoPanel({ api, visible }: VideoPanelProps) {
   useEffect(() => {
     if (!visible) {
       api.player.setVisible(false);
+      api.window.setExpanded(false);
       return;
     }
 
     const element = ref.current;
+    api.window.setExpanded(true);
     api.player.setVisible(true);
     if (element === null) return;
 
@@ -57,13 +59,18 @@ export function VideoPanel({ api, visible }: VideoPanelProps) {
     window.addEventListener("resize", schedule);
     window.addEventListener("scroll", schedule, true);
     schedule();
+    // The window resize may not have reached the renderer yet when the first
+    // frame runs, so re-measure once the expanded bounds have settled.
+    const settle = window.setTimeout(schedule, 120);
 
     return () => {
+      window.clearTimeout(settle);
       observer.disconnect();
       window.removeEventListener("resize", schedule);
       window.removeEventListener("scroll", schedule, true);
       if (frame !== 0) window.cancelAnimationFrame(frame);
       api.player.setVisible(false);
+      api.window.setExpanded(false);
     };
   }, [api, visible]);
 

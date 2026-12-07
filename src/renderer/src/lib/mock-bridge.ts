@@ -522,6 +522,7 @@ export function createMockApi(): PomobarApi {
     window: {
       hide: () => undefined,
       show: () => undefined,
+      setExpanded: () => undefined,
       toggleMini: () => {
         miniVisible = !miniVisible;
         miniEvents.emit(miniVisible);

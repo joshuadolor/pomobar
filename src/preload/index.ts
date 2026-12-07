@@ -64,6 +64,9 @@ const api: PomobarApi = {
     show: () => {
       ipcRenderer.send(IPC.windowShow);
     },
+    setExpanded: (expanded: boolean) => {
+      ipcRenderer.send(IPC.windowSetExpanded, expanded);
+    },
     toggleMini: () => invoke<boolean>(IPC.miniToggle),
     closeMini: () => {
       ipcRenderer.send(IPC.miniClose);
