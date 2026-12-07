@@ -4,7 +4,7 @@ import type { CompletedSession, Settings, StatsSummary, TimerSnapshot } from "@d
 import { IPC } from "@shared/ipc";
 import type {
   Bootstrap,
-  PlayerCommand,
+  PlayerStatus,
   PomobarApi,
   Route,
   VideoMeta,
@@ -45,8 +45,11 @@ const api: PomobarApi = {
   sessions: (limit?: number) =>
     invoke<CompletedSession[]>(IPC.sessionsList, limit),
   player: {
-    report: (status) => {
-      ipcRenderer.send(IPC.playerStatus, status);
+    setBounds: (rect) => {
+      ipcRenderer.send(IPC.youtubeSetBounds, rect);
+    },
+    setVisible: (visible) => {
+      ipcRenderer.send(IPC.youtubeSetVisible, visible);
     },
   },
   dnd: { test: () => invoke<boolean>(IPC.dndTest) },
@@ -76,7 +79,7 @@ const api: PomobarApi = {
     timerState: (cb) => subscribe<TimerSnapshot>(IPC.evtTimerState, cb),
     settings: (cb) => subscribe<Settings>(IPC.evtSettings, cb),
     navigate: (cb) => subscribe<Route>(IPC.evtNavigate, cb),
-    playerCommand: (cb) => subscribe<PlayerCommand>(IPC.playerCommand, cb),
+    status: (cb) => subscribe<PlayerStatus>(IPC.evtPlayerStatus, cb),
     miniVisibility: (cb) => subscribe<boolean>(IPC.evtMiniVisibility, cb),
     stats: (cb) => subscribe<StatsSummary>(IPC.evtStats, cb),
   },

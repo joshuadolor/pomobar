@@ -9,7 +9,6 @@ import {
   primaryLabel,
   formatAccelerator,
   sessionsLabel,
-  shouldActivatePlayer,
   streakLabel,
   thumbnailMode,
   validateLinkInput,
@@ -94,26 +93,6 @@ describe("thumbnailMode", () => {
     expect(thumbnailMode(link, false)).toBe("image");
     expect(thumbnailMode(link, true)).toBe("fallback");
     expect(thumbnailMode(null, true)).toBe("none");
-  });
-});
-
-describe("shouldActivatePlayer", () => {
-  it("activates the player in the main window once state is ready", () => {
-    expect(shouldActivatePlayer(false, "ready")).toBe(true);
-  });
-
-  it("never activates in the mini window, whatever the state", () => {
-    expect(shouldActivatePlayer(true, "ready")).toBe(false);
-    expect(shouldActivatePlayer(true, "loading")).toBe(false);
-    expect(shouldActivatePlayer(true, "error")).toBe(false);
-  });
-
-  it("stays off while the app state is loading", () => {
-    expect(shouldActivatePlayer(false, "loading")).toBe(false);
-  });
-
-  it("stays off after a state error", () => {
-    expect(shouldActivatePlayer(false, "error")).toBe(false);
   });
 });
 

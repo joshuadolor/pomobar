@@ -12,10 +12,14 @@ A macOS menu-bar Pomodoro timer with YouTube focus music. Pick a video, and Pomo
 | **Settings** | **Mini timer** |
 | ![Settings view](docs/screenshots/settings.png) | ![Mini timer window](docs/screenshots/mini.png) |
 
+The optional video panel plays the real YouTube page inline (shown here in a taller window so the whole column fits):
+
+![Timer with the YouTube video panel shown](docs/screenshots/timer-video.png)
+
 ## Install (macOS)
 
 1. Open the [latest release](https://github.com/joshuadolor/pomobar/releases/latest).
-2. Download `Pomobar-0.1.0-arm64.dmg` for Apple Silicon or `Pomobar-0.1.0-x64.dmg` for Intel, then open the disk image.
+2. Download `Pomobar-0.2.0-arm64.dmg` for Apple Silicon or `Pomobar-0.2.0-x64.dmg` for Intel, then open the disk image.
 3. Drag **Pomobar** into **Applications**.
 
 The app is **ad-hoc signed, not notarized**. There is no Apple Developer certificate behind this build, so macOS Gatekeeper will block the first launch and keep warning on later launches until you clear the quarantine flag. To allow it:
@@ -48,10 +52,11 @@ The mini timer is a small always-on-top window with the countdown and start/paus
 
 Paste any YouTube link (a standard `watch?v=`, a `shorts/` URL or a `youtu.be/` short link) into Settings → Music. Pomobar extracts the video id, shows the title, and loops the video while a focus session runs. Playback pauses on breaks and resumes with the next focus session.
 
+- Playback uses a built-in YouTube browser view: Pomobar opens the real YouTube watch page in the main process, so it works with any public video and is not affected by embed restrictions.
 - It needs an internet connection.
-- Some videos disallow embedding. Pomobar detects the player error and shows an **Open in YouTube** fallback instead of a silent failure.
-- If the YouTube IFrame API is unavailable, the player falls back to a direct embed. In that mode pausing unmounts the iframe, so the track restarts from the beginning when focus resumes.
-- Playback uses YouTube's official embedded player. Pomobar does not download video or extract audio.
+- The video panel can be hidden from the Focus music header; audio keeps playing while it is collapsed.
+- Some videos require sign-in. Show the panel and sign in once — the session is stored in a dedicated YouTube profile and survives restarts.
+- Pomobar does not download video or extract audio.
 
 ## Do Not Disturb (optional)
 
@@ -71,7 +76,7 @@ Everything is local, under `~/Library/Application Support/Pomobar/`:
 - `timer-state.json` — the current timer state, used to survive restarts.
 - `sessions.jsonl` — one line per completed session, used for statistics.
 
-There are no accounts and no analytics. The only network traffic is the YouTube embed, its thumbnail, and the oEmbed title lookup for the pasted video.
+There are no accounts and no analytics. The only network traffic is the YouTube watch page itself, its thumbnail, and the oEmbed title lookup for the pasted video. The browser view has its own local profile for that YouTube session; nothing is sent anywhere else.
 
 ## Build from source
 
@@ -101,12 +106,12 @@ src/
   shared/       IPC channel names and app constants
 ```
 
-The dependency rule points inward: `domain` knows nothing, `application` depends on `domain` through ports, `adapters` implement those ports, and Electron/React code is at the edge. The main process owns the timer and persists it; the renderer only renders state and hosts the YouTube player.
+The dependency rule points inward: `domain` knows nothing, `application` depends on `domain` through ports, `adapters` implement those ports, and Electron/React code is at the edge. The main process owns the timer, persists it, and owns the YouTube browser view; the renderer only renders state and reports where the video panel lives.
 
 ## Troubleshooting
 
 - **Timer looks wrong after sleep.** The main process reconciles on `powerMonitor` resume and advances to the scheduled boundary, so a timer that should have ended while the Mac slept completes on wake.
-- **Music does not start.** Check the link and the network. Some owners disable embedding, and YouTube may restrict the embedded player depending on origin; Pomobar shows the player error and an **Open in YouTube** fallback. If the IFrame API fails to load, it switches to the direct embed.
+- **Music does not start.** Check the link and the network. Pomobar now plays the real YouTube page in a built-in browser view, so embed restrictions no longer apply; if the page needs a sign-in or shows a bot check, open the video panel and complete it once. The **Open in YouTube** fallback is always available in the music card.
 - **No notifications.** macOS Focus / Do Not Disturb, or Pomobar's notification permission in System Settings, may be suppressing them.
 - **Pomobar does not start at login after moving it.** macOS registers login items by bundle path. Turn "Launch at login" off and on again in Settings after moving Pomobar to `/Applications`.
 

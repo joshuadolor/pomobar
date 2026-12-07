@@ -1,6 +1,6 @@
 {
   "name": "pomobar",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A macOS menu-bar Pomodoro timer with YouTube focus music",
   "type": "module",
   "main": "./out/main/index.js",

@@ -13,7 +13,7 @@ import type {
 } from "@domain/index";
 import type {
   Bootstrap,
-  PlayerCommand,
+  PlayerStatus,
   PomobarApi,
   Route,
 } from "@shared/ipc";
@@ -176,7 +176,7 @@ function buildBootstrap(shot: Shot): MockOptions {
           snapshot: snapshot(),
           settings: defaultSettings(),
           stats: EMPTY_STATS,
-          version: "0.1.0",
+          version: "0.2.0",
           platform: "darwin",
           isMac: true,
           shortcuts: { toggle: "Alt+CommandOrControl+P" },
@@ -190,7 +190,7 @@ function buildBootstrap(shot: Shot): MockOptions {
           snapshot: snapshot(),
           settings: defaultSettings(),
           stats: EMPTY_STATS,
-          version: "0.1.0",
+          version: "0.2.0",
           platform: "darwin",
           isMac: true,
           shortcuts: { toggle: "Alt+CommandOrControl+P" },
@@ -210,7 +210,7 @@ function buildBootstrap(shot: Shot): MockOptions {
           }),
           settings: baseSettings,
           stats: buildStats([50, 0, 75, 25, 100, 50, 75], 3, 75, 4),
-          version: "0.1.0",
+          version: "0.2.0",
           platform: "darwin",
           isMac: true,
           shortcuts: { toggle: "Alt+CommandOrControl+P" },
@@ -227,7 +227,7 @@ function buildBootstrap(shot: Shot): MockOptions {
           }),
           settings: baseSettings,
           stats: buildStats([50, 0, 75, 25, 100, 50, 75], 3, 75, 4),
-          version: "0.1.0",
+          version: "0.2.0",
           platform: "darwin",
           isMac: true,
           shortcuts: { toggle: "Alt+CommandOrControl+P" },
@@ -241,7 +241,7 @@ function buildBootstrap(shot: Shot): MockOptions {
           snapshot: snapshot({ focusInCycle: 2, completedFocus: 14 }),
           settings: baseSettings,
           stats: buildStats([50, 75, 0, 100, 25, 50, 75], 3, 75, 4),
-          version: "0.1.0",
+          version: "0.2.0",
           platform: "darwin",
           isMac: true,
           shortcuts: { toggle: "Alt+CommandOrControl+P" },
@@ -263,7 +263,7 @@ function buildBootstrap(shot: Shot): MockOptions {
             soundEnabled: true,
           }),
           stats: buildStats([50, 0, 75, 25, 100, 50, 75], 3, 75, 4),
-          version: "0.1.0",
+          version: "0.2.0",
           platform: "darwin",
           isMac: true,
           shortcuts: { toggle: "Alt+CommandOrControl+P" },
@@ -279,7 +279,7 @@ function buildBootstrap(shot: Shot): MockOptions {
             youtubeUrl: "https://vimeo.com/492183106",
           }),
           stats: buildStats([0, 0, 50, 0, 0, 0, 75], 3, 75, 1),
-          version: "0.1.0",
+          version: "0.2.0",
           platform: "darwin",
           isMac: true,
           shortcuts: { toggle: "Alt+CommandOrControl+P" },
@@ -297,7 +297,7 @@ function buildBootstrap(shot: Shot): MockOptions {
           }),
           settings: baseSettings,
           stats: buildStats([50, 0, 75, 25, 100, 50, 75], 3, 75, 4),
-          version: "0.1.0",
+          version: "0.2.0",
           platform: "darwin",
           isMac: true,
           shortcuts: { toggle: "Alt+CommandOrControl+P" },
@@ -350,9 +350,21 @@ export function createMockApi(): PomobarApi {
   const timerEvents = emitter<TimerSnapshot>();
   const settingsEvents = emitter<Settings>();
   const navigateEvents = emitter<Route>();
-  const commandEvents = emitter<PlayerCommand>();
+  const statusEvents = emitter<PlayerStatus>();
   const miniEvents = emitter<boolean>();
   const statsEvents = emitter<StatsSummary>();
+
+  let mockStatus: PlayerStatus =
+    bootstrap.settings.youtubeUrl.trim() === ""
+      ? "idle"
+      : bootstrap.snapshot.mode === "running"
+        ? "playing"
+        : "paused";
+
+  const setStatus = (status: PlayerStatus): void => {
+    mockStatus = status;
+    statusEvents.emit(status);
+  };
 
   const setSnapshot = (next: TimerSnapshot): void => {
     snapshotState = next;
@@ -369,6 +381,7 @@ export function createMockApi(): PomobarApi {
       lastTickAt: Date.now(),
     });
     setSnapshot(next);
+    setStatus(settings.youtubeUrl.trim() === "" ? "idle" : "playing");
     return next;
   };
 
@@ -383,6 +396,7 @@ export function createMockApi(): PomobarApi {
       endsAt: null,
     });
     setSnapshot(next);
+    setStatus(settings.youtubeUrl.trim() === "" ? "idle" : "paused");
     return next;
   };
 
@@ -493,7 +507,10 @@ export function createMockApi(): PomobarApi {
     },
     stats: () => Promise.resolve(bootstrap.stats),
     sessions: (limit) => Promise.resolve(sessions.slice(0, limit ?? 8)),
-    player: { report: () => undefined },
+    player: {
+      setBounds: () => undefined,
+      setVisible: () => undefined,
+    },
     dnd: { test: () => Promise.resolve(true) },
     youtube: {
       meta: () =>
@@ -521,7 +538,11 @@ export function createMockApi(): PomobarApi {
       timerState: (cb) => timerEvents.subscribe(cb),
       settings: (cb) => settingsEvents.subscribe(cb),
       navigate: (cb) => navigateEvents.subscribe(cb),
-      playerCommand: (cb) => commandEvents.subscribe(cb),
+      status: (cb) => {
+        const unsubscribe = statusEvents.subscribe(cb);
+        cb(mockStatus);
+        return unsubscribe;
+      },
       miniVisibility: (cb) => miniEvents.subscribe(cb),
       stats: (cb) => statsEvents.subscribe(cb),
     },

@@ -23,7 +23,7 @@ import {
 } from "./app-protocol";
 import { DndBridge } from "./dnd-bridge";
 import { registerIpcHandlers } from "./ipc";
-import { PlayerBridge } from "./player-bridge";
+import { YouTubeViewPlayer } from "./youtube-view";
 import { TOGGLE_SHORTCUT, shortcutRegistration } from "./shortcuts";
 import { createVideoMetaService } from "./youtube-meta";
 import { createApplicationMenu, createTray } from "./tray";
@@ -71,7 +71,7 @@ class NotificationBridge implements NotificationPort {
 }
 
 let timer: TimerService | null = null;
-let player: PlayerBridge | null = null;
+let player: YouTubeViewPlayer | null = null;
 let dnd: DndBridge | null = null;
 let trayController: TrayController | null = null;
 let tickTimer: NodeJS.Timeout | null = null;
@@ -231,13 +231,12 @@ async function bootstrap(): Promise<void> {
     },
   );
 
-  player = new PlayerBridge(() => {
-    const main = getMainWindow();
-    if (main !== null && !main.isDestroyed()) return main.webContents;
-    const mini = getMiniWindow();
-    if (mini !== null && !mini.isDestroyed()) return mini.webContents;
-    return null;
+  const viewPlayer = new YouTubeViewPlayer({
+    getWindow: () => getMainWindow(),
+    onStatus: (status) => broadcast(IPC.evtPlayerStatus, status),
+    log: (message) => console.error(`[pomobar] ${message}`),
   });
+  player = viewPlayer;
 
   dnd = new DndBridge(
     { get: () => timer?.currentSettings() ?? DEFAULT_SETTINGS },
@@ -250,7 +249,7 @@ async function bootstrap(): Promise<void> {
     settingsStore,
     sessions,
     notifier,
-    player,
+    player: viewPlayer,
     dnd,
     onChange: (state) => handleStateChange(state),
     onCompleted: (session) => {
@@ -311,7 +310,7 @@ async function bootstrap(): Promise<void> {
   registerIpcHandlers({
     timer: service,
     stats,
-    player,
+    player: viewPlayer,
     dnd,
     videoMeta: createVideoMetaService(),
     isFirstRun: () => firstRun,
@@ -378,6 +377,12 @@ async function bootstrap(): Promise<void> {
     }
     trayController?.destroy();
     trayController = null;
+    try {
+      player?.destroy();
+    } catch (error) {
+      console.error(`[pomobar] player cleanup failed: ${String(error)}`);
+    }
+    player = null;
     cleanup = (): void => undefined;
   };
 

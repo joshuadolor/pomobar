@@ -13,7 +13,6 @@ import {
   toDurations,
 } from "@domain/index";
 import type { PlayerStatus, PomobarApi, Route } from "@shared/ipc";
-import type { PlayerErrorInfo } from "../lib/player";
 import {
   cycleSegments,
   headlineFor,
@@ -36,6 +35,7 @@ import {
 } from "../components/icons";
 import { Ring } from "../components/Ring";
 import { Toggle } from "../components/controls";
+import { VideoPanel } from "../components/VideoPanel";
 
 const RING_SIZE = 248;
 
@@ -73,7 +73,6 @@ interface TimerViewProps {
   version: string;
   link: YouTubeLink | null;
   playerStatus: PlayerStatus;
-  playerError: PlayerErrorInfo | null;
   onToggle: () => void;
   onSkip: () => void;
   onReset: () => void;
@@ -89,7 +88,6 @@ export function TimerView({
   version,
   link,
   playerStatus,
-  playerError,
   onToggle,
   onSkip,
   onReset,
@@ -102,6 +100,7 @@ export function TimerView({
   const time = formatClock(remaining);
 
   const [resetArmed, setResetArmed] = useState(false);
+  const [videoVisible, setVideoVisible] = useState(true);
 
   useEffect(() => {
     if (!resetArmed) return;
@@ -274,12 +273,15 @@ export function TimerView({
           ))}
         </div>
 
+        <VideoPanel api={api} visible={link !== null && videoVisible} />
+
         <MusicCard
           api={api}
           settings={settings}
           link={link}
           playerStatus={playerStatus}
-          playerError={playerError}
+          videoVisible={videoVisible}
+          onToggleVideo={() => setVideoVisible((value) => !value)}
         />
 
         <div className="flex items-center justify-between gap-3 text-[12px] text-muted">
@@ -330,7 +332,8 @@ interface MusicCardProps {
   settings: Settings;
   link: YouTubeLink | null;
   playerStatus: PlayerStatus;
-  playerError: PlayerErrorInfo | null;
+  videoVisible: boolean;
+  onToggleVideo: () => void;
 }
 
 function MusicCard({
@@ -338,7 +341,8 @@ function MusicCard({
   settings,
   link,
   playerStatus,
-  playerError,
+  videoVisible,
+  onToggleVideo,
 }: MusicCardProps) {
   const rawSaved = settings.youtubeUrl.trim();
   const invalidSaved = rawSaved !== "" && link === null;
@@ -379,17 +383,17 @@ function MusicCard({
   const thumb = thumbnailMode(link, thumbFailed);
 
   const statusText =
-    playerError !== null
-      ? "Player error"
-      : link === null
-        ? "No link"
-        : playerStatus === "playing"
-          ? "Playing"
-          : playerStatus === "loading"
-            ? "Loading"
-            : playerStatus === "idle"
-              ? "Ready"
-              : "Paused";
+    link === null
+      ? "No link"
+      : playerStatus === "playing"
+        ? "Playing"
+        : playerStatus === "loading"
+          ? "Loading"
+          : playerStatus === "error"
+            ? "Error"
+            : playerStatus === "paused"
+              ? "Paused"
+              : "Ready";
 
   const save = (): void => {
     const result = validateLinkInput(input);
@@ -428,7 +432,18 @@ function MusicCard({
     <section className="mt-4 rounded-[14px] border border-line bg-elevated p-3">
       <div className="flex items-center justify-between">
         <h2 className="text-[12px] font-medium text-ink">Focus music</h2>
-        <span className="text-[11px] text-muted">{statusText}</span>
+        <div className="flex items-center gap-3">
+          {link !== null ? (
+            <button
+              type="button"
+              onClick={onToggleVideo}
+              className="text-[11px] text-muted underline-offset-2 transition-colors duration-200 hover:text-ink hover:underline"
+            >
+              {videoVisible ? "Hide video" : "Video"}
+            </button>
+          ) : null}
+          <span className="text-[11px] text-muted">{statusText}</span>
+        </div>
       </div>
 
       {showSaved ? (
@@ -477,18 +492,18 @@ function MusicCard({
             >
               Remove
             </button>
+            <button
+              type="button"
+              onClick={() => api.window.openExternal(link.url)}
+              className="text-[11px] text-muted underline-offset-2 transition-colors duration-200 hover:text-ink hover:underline"
+            >
+              Open in YouTube
+            </button>
           </div>
-          {playerError !== null ? (
+          {playerStatus === "error" ? (
             <p className="mt-2 text-[11px] text-danger">
-              YouTube couldn&apos;t play this video. Open it in your browser
-              instead.{" "}
-              <button
-                type="button"
-                onClick={() => api.window.openExternal(link.url)}
-                className="underline underline-offset-2 transition-colors duration-200 hover:text-ink"
-              >
-                Open video
-              </button>
+              YouTube couldn&apos;t play this video. Try opening it in your
+              browser instead.
             </p>
           ) : null}
         </>

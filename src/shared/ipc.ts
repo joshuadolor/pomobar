@@ -11,8 +11,15 @@ export interface Bootstrap {
   firstRun: boolean;
 }
 
-export type PlayerCommand = { type: "play" | "pause" | "stop" };
 export type PlayerStatus = "idle" | "loading" | "playing" | "paused" | "error";
+
+/** The video panel's rect, in CSS/DIP pixels relative to the window content. */
+export interface PlayerRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 export type Route = "timer" | "stats" | "settings";
 
 export interface VideoMeta {
@@ -31,8 +38,8 @@ export const IPC = {
   settingsUpdate: "pomobar:settings:update",
   statsGet: "pomobar:stats:get",
   sessionsList: "pomobar:sessions:list",
-  playerStatus: "pomobar:player:status",
-  playerCommand: "pomobar:player:command",
+  youtubeSetBounds: "pomobar:youtube:set-bounds",
+  youtubeSetVisible: "pomobar:youtube:set-visible",
   dndTest: "pomobar:dnd:test",
   windowHide: "pomobar:window:hide",
   windowShow: "pomobar:window:show",
@@ -46,6 +53,7 @@ export const IPC = {
   evtNavigate: "pomobar:evt:navigate",
   evtMiniVisibility: "pomobar:evt:mini-visibility",
   evtStats: "pomobar:evt:stats",
+  evtPlayerStatus: "pomobar:evt:player-status",
 } as const;
 
 export interface PomobarApi {
@@ -61,7 +69,10 @@ export interface PomobarApi {
   settings: { update(patch: Partial<Settings>): Promise<Settings> };
   stats(): Promise<StatsSummary>;
   sessions(limit?: number): Promise<CompletedSession[]>;
-  player: { report(status: PlayerStatus): void };
+  player: {
+    setBounds(rect: PlayerRect): void;
+    setVisible(visible: boolean): void;
+  };
   dnd: { test(): Promise<boolean> };
   youtube: { meta(videoId: string): Promise<VideoMeta | null> };
   window: {
@@ -76,7 +87,7 @@ export interface PomobarApi {
     timerState(cb: (s: TimerSnapshot) => void): () => void;
     settings(cb: (s: Settings) => void): () => void;
     navigate(cb: (route: Route) => void): () => void;
-    playerCommand(cb: (cmd: PlayerCommand) => void): () => void;
+    status(cb: (status: PlayerStatus) => void): () => void;
     miniVisibility(cb: (visible: boolean) => void): () => void;
     stats(cb: (s: StatsSummary) => void): () => void;
   };

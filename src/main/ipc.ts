@@ -1,19 +1,21 @@
 import { app, ipcMain, shell } from "electron";
-import type { BrowserWindow } from "electron";
+import type { BrowserWindow, WebContents } from "electron";
 import { sanitizeSettings } from "@domain/index";
 import type { Settings } from "@domain/index";
 import type { StatsService } from "@application/stats-service";
 import type { TimerService } from "@application/timer-service";
 import { IPC } from "@shared/ipc";
-import type { Bootstrap, PlayerStatus } from "@shared/ipc";
+import type { Bootstrap } from "@shared/ipc";
 import type { DndBridge } from "./dnd-bridge";
-import type { PlayerBridge } from "./player-bridge";
+import type { YouTubeViewPlayer } from "./youtube-view";
+import { clampBounds } from "./youtube-view-helpers";
+import type { PlayerRect } from "./youtube-view-helpers";
 import type { VideoMetaService } from "./youtube-meta";
 
 export interface IpcDeps {
   timer: TimerService;
   stats: StatsService;
-  player: PlayerBridge;
+  player: YouTubeViewPlayer;
   dnd: DndBridge;
   videoMeta: VideoMetaService;
   isFirstRun: () => boolean;
@@ -29,23 +31,23 @@ export interface IpcDeps {
   broadcast: (channel: string, payload: unknown) => void;
 }
 
-const PLAYER_STATUSES: readonly PlayerStatus[] = [
-  "idle",
-  "loading",
-  "playing",
-  "paused",
-  "error",
-];
-
-function isPlayerStatus(value: unknown): value is PlayerStatus {
-  return (
-    typeof value === "string" &&
-    (PLAYER_STATUSES as readonly string[]).includes(value)
-  );
-}
-
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isRect(value: unknown): value is PlayerRect {
+  if (!isPlainObject(value)) return false;
+  for (const key of ["x", "y", "width", "height"] as const) {
+    const part = value[key];
+    if (
+      typeof part !== "number" ||
+      !Number.isInteger(part) ||
+      part < 0
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export function registerIpcHandlers(deps: IpcDeps): void {
@@ -123,9 +125,33 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     return deps.stats.recent(resolved);
   });
 
-  ipcMain.on(IPC.playerStatus, (event, status: unknown) => {
-    if (event.sender.isDestroyed()) return;
-    if (isPlayerStatus(status)) deps.player.reportStatus(status);
+  const fromMainWindow = (sender: WebContents): boolean => {
+    const main = deps.getMainWindow();
+    return (
+      main !== null &&
+      !main.isDestroyed() &&
+      !sender.isDestroyed() &&
+      sender === main.webContents
+    );
+  };
+
+  ipcMain.on(IPC.youtubeSetBounds, (event, rect: unknown) => {
+    // The mini window has no player and must not move the main one's view.
+    if (!fromMainWindow(event.sender)) return;
+    if (!isRect(rect)) return;
+
+    const main = deps.getMainWindow();
+    if (main === null || main.isDestroyed()) return;
+    const content = main.getContentBounds();
+    deps.player.setBounds(
+      clampBounds(rect, { width: content.width, height: content.height }),
+    );
+  });
+
+  ipcMain.on(IPC.youtubeSetVisible, (event, visible: unknown) => {
+    if (!fromMainWindow(event.sender)) return;
+    if (typeof visible !== "boolean") return;
+    deps.player.setVisible(visible);
   });
 
   ipcMain.handle(IPC.videoMeta, async (event, videoId: unknown) => {
