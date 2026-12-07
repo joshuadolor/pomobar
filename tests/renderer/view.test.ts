@@ -6,6 +6,7 @@ import {
   cycleSegments,
   formatClock,
   headlineFor,
+  needsPlayerAttention,
   primaryLabel,
   formatAccelerator,
   sessionsLabel,
@@ -104,6 +105,29 @@ describe("primaryLabel", () => {
     expect(primaryLabel("idle", "shortBreak")).toBe("Start break");
     expect(primaryLabel("idle", "longBreak")).toBe("Start break");
     expect(primaryLabel("paused", "shortBreak")).toBe("Resume");
+  });
+});
+
+describe("needsPlayerAttention", () => {
+  it("stays quiet during the first 12 seconds of loading", () => {
+    expect(needsPlayerAttention("loading", 0)).toBe(false);
+    expect(needsPlayerAttention("loading", 11)).toBe(false);
+  });
+
+  it("asks for attention once loading passes 12 seconds", () => {
+    expect(needsPlayerAttention("loading", 12)).toBe(true);
+    expect(needsPlayerAttention("loading", 30)).toBe(true);
+  });
+
+  it("always surfaces an error, regardless of elapsed time", () => {
+    expect(needsPlayerAttention("error", 0)).toBe(true);
+    expect(needsPlayerAttention("error", 99)).toBe(true);
+  });
+
+  it("never nags while playing, paused or idle", () => {
+    expect(needsPlayerAttention("playing", 40)).toBe(false);
+    expect(needsPlayerAttention("paused", 40)).toBe(false);
+    expect(needsPlayerAttention("idle", 40)).toBe(false);
   });
 });
 

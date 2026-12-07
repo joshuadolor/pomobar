@@ -18,6 +18,7 @@ import {
   headlineFor,
   formatClock,
   formatAccelerator,
+  needsPlayerAttention,
   phaseTitle,
   primaryLabel,
   sessionsLabel,
@@ -101,6 +102,22 @@ export function TimerView({
 
   const [resetArmed, setResetArmed] = useState(false);
   const [videoVisible, setVideoVisible] = useState(true);
+  const [statusAge, setStatusAge] = useState(0);
+
+  // A collapsed panel hides the consent wall / sign-in form, so track how long
+  // the player has been loading and surface the escape hatch once it stalls.
+  useEffect(() => {
+    if (playerStatus !== "loading") {
+      setStatusAge(0);
+      return;
+    }
+    const startedAt = Date.now();
+    setStatusAge(0);
+    const interval = window.setInterval(() => {
+      setStatusAge(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [playerStatus, link?.videoId]);
 
   useEffect(() => {
     if (!resetArmed) return;
@@ -161,6 +178,11 @@ export function TimerView({
     snapshot.focusInCycle,
     settings.longBreakEvery,
   );
+  const playerNeedsAttention =
+    link !== null &&
+    (playerStatus === "error" ||
+      (snapshot.mode === "running" &&
+        needsPlayerAttention(playerStatus, statusAge)));
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -274,6 +296,40 @@ export function TimerView({
         </div>
 
         <VideoPanel api={api} visible={link !== null && videoVisible} />
+
+        {playerNeedsAttention ? (
+          <div
+            role="status"
+            className="-mt-1 flex flex-col gap-2 rounded-[12px] border border-line bg-elevated px-3 py-2.5"
+          >
+            <p className="text-[11px] leading-[1.45] text-muted">
+              YouTube is waiting for a click. Open the video panel, accept
+              cookies or sign in, then press play.
+            </p>
+            <div className="flex items-center gap-4">
+              {!videoVisible ? (
+                <button
+                  type="button"
+                  onClick={() => setVideoVisible(true)}
+                  className="text-[11px] font-medium text-ink underline-offset-2 transition-colors duration-200 hover:underline"
+                >
+                  Show video
+                </button>
+              ) : null}
+              {playerStatus === "error" ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (link !== null) api.window.openExternal(link.url);
+                  }}
+                  className="text-[11px] text-muted underline-offset-2 transition-colors duration-200 hover:text-ink hover:underline"
+                >
+                  Open in YouTube
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
 
         <MusicCard
           api={api}
@@ -500,12 +556,6 @@ function MusicCard({
               Open in YouTube
             </button>
           </div>
-          {playerStatus === "error" ? (
-            <p className="mt-2 text-[11px] text-danger">
-              YouTube couldn&apos;t play this video. Try opening it in your
-              browser instead.
-            </p>
-          ) : null}
         </>
       ) : (
         <>

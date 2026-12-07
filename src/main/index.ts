@@ -191,6 +191,9 @@ if (!gotLock) {
   app.on("before-quit", () => {
     app.isQuitting = true;
     cleanup();
+    // cleanup() already destroys the player; this keeps the teardown explicit
+    // and covers a quit that races a half-finished bootstrap.
+    player?.destroy();
   });
 
   void app

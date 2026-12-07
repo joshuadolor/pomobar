@@ -3,6 +3,7 @@ import type { YouTubeLink } from "@domain/youtube";
 import {
   DEFAULT_VIEW_BOUNDS,
   clampBounds,
+  isAllowedYouTubeUrl,
   statusForEvent,
   watchUrl,
 } from "../../src/main/youtube-view-helpers";
@@ -92,6 +93,39 @@ describe("clampBounds", () => {
     expect(
       clampBounds({ x: 0, y: 0, width: 300, height: 200 }, { width: 0, height: 0 }),
     ).toEqual({ x: 0, y: 0, width: 1, height: 1 });
+  });
+});
+
+describe("isAllowedYouTubeUrl", () => {
+  it("allows youtube watch pages and its subdomains", () => {
+    expect(isAllowedYouTubeUrl("https://www.youtube.com/watch?v=jfKfPfyJRdk")).toBe(true);
+    expect(isAllowedYouTubeUrl("https://m.youtube.com/watch?v=jfKfPfyJRdk")).toBe(true);
+    expect(isAllowedYouTubeUrl("https://youtube.com")).toBe(true);
+  });
+
+  it("allows sign-in and consent domains", () => {
+    expect(isAllowedYouTubeUrl("https://accounts.google.com/v3/signin")).toBe(true);
+    expect(isAllowedYouTubeUrl("https://consent.youtube.com/m?continue=1")).toBe(true);
+    expect(isAllowedYouTubeUrl("https://www.youtube-nocookie.com/embed/x")).toBe(true);
+  });
+
+  it("rejects arbitrary hosts", () => {
+    expect(isAllowedYouTubeUrl("https://evil.example/watch")).toBe(false);
+    expect(isAllowedYouTubeUrl("https://youtube.com.evil.example/")).toBe(false);
+    expect(isAllowedYouTubeUrl("https://accounts.google.com.evil.example/")).toBe(false);
+  });
+
+  it("rejects non-https and script schemes", () => {
+    expect(isAllowedYouTubeUrl("https://youtube.com/watch?v=x")).toBe(true);
+    expect(isAllowedYouTubeUrl("http://www.youtube.com/watch?v=x")).toBe(false);
+    expect(isAllowedYouTubeUrl("javascript:alert(1)")).toBe(false);
+    expect(isAllowedYouTubeUrl("file:///etc/passwd")).toBe(false);
+    expect(isAllowedYouTubeUrl("app://pomobar/index.html")).toBe(false);
+  });
+
+  it("rejects malformed URLs without throwing", () => {
+    expect(isAllowedYouTubeUrl("")).toBe(false);
+    expect(isAllowedYouTubeUrl("not a url")).toBe(false);
   });
 });
 

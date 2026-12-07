@@ -23,6 +23,34 @@ export const DEFAULT_VIEW_BOUNDS: PlayerRect = {
 };
 
 /**
+ * Hosts the embedded player is allowed to stay on. YouTube itself includes
+ * every subdomain (www, consent, m. and so on); Google sign-in and the
+ * no-cookie embed get their own entries. Everything else is external.
+ */
+const ALLOWED_YOUTUBE_HOSTS = ["youtube.com", "youtube-nocookie.com"];
+const ALLOWED_EXACT_HOSTS = ["accounts.google.com"];
+
+/**
+ * Whether a URL may be loaded inside the player view. Only HTTPS URLs on
+ * YouTube's own (sub)domains, the sign-in flow and the consent domain pass;
+ * `javascript:`, `file:`, `app:` and arbitrary hosts are rejected.
+ */
+export function isAllowedYouTubeUrl(url: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "https:") return false;
+  const host = parsed.hostname.toLowerCase();
+  if (ALLOWED_EXACT_HOSTS.includes(host)) return true;
+  return ALLOWED_YOUTUBE_HOSTS.some(
+    (allowed) => host === allowed || host.endsWith(`.${allowed}`),
+  );
+}
+
+/**
  * Builds the real YouTube watch URL for a parsed link. The start offset is
  * only emitted when it is positive so a plain video keeps a clean URL.
  */

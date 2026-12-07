@@ -1,11 +1,12 @@
-import { WebContentsView } from "electron";
-import type { BrowserWindow } from "electron";
+import { WebContentsView, shell } from "electron";
+import type { BrowserWindow, Session } from "electron";
 import type { PlayerPort } from "@application/ports";
 import type { YouTubeLink } from "@domain/index";
 import type { PlayerStatus } from "@shared/ipc";
 import {
   DEFAULT_VIEW_BOUNDS,
   clampBounds,
+  isAllowedYouTubeUrl,
   statusForEvent,
   watchUrl,
 } from "./youtube-view-helpers";
@@ -20,9 +21,30 @@ interface YouTubeViewPlayerDeps {
 interface PageScriptResult {
   found: boolean;
   playing: boolean;
+  adShowing?: boolean;
 }
 
 const PARTITION = "persist:pomobar-youtube";
+
+/**
+ * Only ever deny permissions on sessions we own. A module-level set makes the
+ * handler installation idempotent without clobbering another handler.
+ */
+const hardenedSessions = new WeakSet<Session>();
+
+function hardenSession(session: Session): void {
+  if (hardenedSessions.has(session)) return;
+  hardenedSessions.add(session);
+  session.setPermissionRequestHandler((_wc, _permission, callback) => {
+    callback(false);
+  });
+}
+
+function openExternal(url: string): void {
+  // Never hand non-web schemes to the OS handler.
+  if (!/^https:/i.test(url)) return;
+  void shell.openExternal(url).catch(() => undefined);
+}
 
 /**
  * Plays the real YouTube watch page in a WebContentsView owned by the main
@@ -47,8 +69,14 @@ export class YouTubeViewPlayer implements PlayerPort {
       return;
     }
 
+    // stop() loads about:blank, so the id still matching does not mean the page
+    // is there. Resuming is only safe when a real page is loaded.
+    const url = view.webContents.getURL();
+    const blank = url === "" || url === "about:blank";
+
     // Resuming the same video avoids a reload (and the reload flash).
     if (
+      !blank &&
       this.currentVideoId === link.videoId &&
       this.paused &&
       this.lastStatus !== "error"
@@ -141,10 +169,14 @@ export class YouTubeViewPlayer implements PlayerPort {
       });
       view.setBackgroundColor("#000000");
       view.setBounds(this.visible ? this.bounds : { ...DEFAULT_VIEW_BOUNDS });
+      hardenSession(view.webContents.session);
       this.wire(view);
       this.view = view;
     }
 
+    // getWindow() can return a freshly created main window after the old one
+    // was closed. Re-attach the existing view instead of building a second one,
+    // so exactly one YouTube view exists per app session.
     if (this.attachedWindow !== window) {
       const previous = this.attachedWindow;
       if (previous !== null && !previous.isDestroyed()) {
@@ -164,6 +196,18 @@ export class YouTubeViewPlayer implements PlayerPort {
 
   private wire(view: WebContentsView): void {
     const contents = view.webContents;
+
+    // Contain the live site: popups go to the real browser and any navigation
+    // outside YouTube's own domains is blocked in-app.
+    contents.setWindowOpenHandler(({ url }) => {
+      openExternal(url);
+      return { action: "deny" };
+    });
+    contents.on("will-navigate", (event, url) => {
+      if (isAllowedYouTubeUrl(url)) return;
+      event.preventDefault();
+      openExternal(url);
+    });
 
     contents.on("did-start-loading", () => {
       // Ignore about:blank navigations after stop(); they are not playback.
@@ -248,31 +292,55 @@ export class YouTubeViewPlayer implements PlayerPort {
 
 /**
  * Runs inside the YouTube page: dismisses the consent interstitial, unmutes
- * and loops the <video>, then retries while YouTube hydrates. The observer
- * re-applies the settings if the SPA navigation swaps the video element.
+ * and loops the <video>, then retries while YouTube hydrates. Ads reuse the
+ * same <video> element, so while an ad is on screen the element is left alone;
+ * once the ad ends the content settings are re-applied.
  */
 const PAGE_SCRIPT = `(() => {
-  const findVideo = () => document.querySelector("video");
+  const CONSENT_PATTERNS = [/accept all/i, /\\baccepter tout\\b/i, /\\baceptar todo\\b/i, /\\balle akzeptieren\\b/i, /accetta tutto/i, /aceitar tudo/i, /\\btout accepter\\b/i];
+  const isConsentPage = () =>
+    /before you continue/i.test(document.body?.innerText?.slice(0, 4000) ?? "") ||
+    !!document.querySelector("ytd-consent-bump-v2-lightbox, form[action*='consent']");
+  let consentClickedAt = 0;
   const dismissConsent = () => {
-    try {
-      const box = document.querySelector(
-        'ytd-consent-bump-v2-lightbox, form[action*="consent"]',
-      );
-      if (!box) return;
-      const buttons = Array.from(box.querySelectorAll("button"));
-      const accept = buttons.find((button) =>
-        /accept all|accept/i.test(button.textContent || ""),
-      );
-      if (accept) accept.click();
-    } catch (_) {}
+    if (!isConsentPage()) return false;
+    const candidates = Array.from(document.querySelectorAll("button, tp-yt-paper-button, a[role='button']"));
+    for (const label of CONSENT_PATTERNS) {
+      const button = candidates.find((el) => {
+        const text = (el.textContent ?? "") + " " + (el.getAttribute?.("aria-label") ?? "");
+        return label.test(text.trim()) && el.offsetParent !== null;
+      });
+      if (button) {
+        button.click();
+        consentClickedAt = Date.now();
+        return true;
+      }
+    }
+    return false;
   };
+  const findVideo = () => document.querySelector("video");
+  const isAdShowing = () =>
+    !!document.querySelector("#movie_player.ad-showing, .ad-showing, .ytp-ad-player-overlay");
   const apply = () => {
     const video = findVideo();
     if (!video) return false;
+    // A pre-roll ad shares the <video>: looping or forcing play here would
+    // trap the user on the ad, so leave the element untouched.
+    if (isAdShowing()) return true;
     video.loop = true;
     video.muted = false;
-    video.play().catch(() => {});
+    const attempt = video.play();
+    if (attempt && typeof attempt.catch === "function") attempt.catch(() => {});
     return true;
+  };
+  const watched = new WeakSet();
+  const watchVideo = () => {
+    const video = findVideo();
+    if (!video || watched.has(video)) return;
+    watched.add(video);
+    // Ad overlays mount and unmount inside the page; re-apply once the ad ends.
+    video.addEventListener("playing", () => { if (!isAdShowing()) apply(); });
+    video.addEventListener("ended", () => { if (!isAdShowing()) apply(); });
   };
   let observer = null;
   const observe = () => {
@@ -280,20 +348,28 @@ const PAGE_SCRIPT = `(() => {
     observer = new MutationObserver(() => {
       dismissConsent();
       apply();
+      watchVideo();
     });
     observer.observe(document.body, { childList: true, subtree: true });
   };
-  let tries = 0;
+  const startedAt = Date.now();
   const tick = () => {
     dismissConsent();
-    const found = apply();
+    // The consent dialog re-renders once after a click, so give it time before
+    // the next play attempt instead of fighting it.
+    if (Date.now() - consentClickedAt >= 1500) apply();
+    watchVideo();
     observe();
-    tries += 1;
     const video = findVideo();
-    if (found && video && !video.paused) return;
-    if (tries * 500 < 15000) setTimeout(tick, 500);
+    const done = !!video && !video.paused && !isAdShowing();
+    if (done || Date.now() - startedAt >= 30000) return;
+    setTimeout(tick, 1000);
   };
   tick();
   const video = findVideo();
-  return { found: video !== null, playing: video ? !video.paused : false };
+  return {
+    found: video !== null,
+    playing: video !== null && !video.paused,
+    adShowing: isAdShowing(),
+  };
 })()`;

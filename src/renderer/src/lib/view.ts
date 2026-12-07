@@ -9,6 +9,7 @@ import type {
   StatsSummary,
   YouTubeLink,
 } from "@domain/index";
+import type { PlayerStatus } from "@shared/ipc";
 
 export const INVALID_LINK_MESSAGE = "That doesn't look like a YouTube link.";
 
@@ -80,6 +81,24 @@ export function primaryLabel(mode: Mode, phase: Phase): string {
   if (mode === "running") return "Pause";
   if (mode === "paused") return "Resume";
   return phase === "focus" ? "Start focus" : "Start break";
+}
+
+/** How long a loading player may stay silent before the UI offers a way in. */
+export const PLAYER_ATTENTION_SECONDS = 12;
+
+/**
+ * Whether the panel should tell the user the video will not start by itself.
+ * An error always needs attention (the link may be private or blocked); a
+ * loading status only after the 12 s grace period, so a normal start stays
+ * quiet. Any other status (playing, paused, idle) never shows the hint.
+ */
+export function needsPlayerAttention(
+  status: PlayerStatus,
+  secondsSinceLoading: number,
+): boolean {
+  if (status === "error") return true;
+  if (status !== "loading") return false;
+  return secondsSinceLoading >= PLAYER_ATTENTION_SECONDS;
 }
 
 /** Human-readable form of the global show/hide shortcut for a platform. */
